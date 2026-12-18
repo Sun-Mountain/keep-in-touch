@@ -82,7 +82,11 @@ export function ContactForm() {
       </label>
 
       <fieldset className="address-fields">
-        <legend>Mailing address (required)</legend>
+        <legend>Mailing address</legend>
+        <p>
+          Street address and city are required. Region and postal code may be blank when they do
+          not apply; provide a country or other location detail.
+        </p>
         <label>
           Street address
           <input autoComplete="address-line1" name="addressLine1" placeholder="123 Main Street" required />
@@ -97,12 +101,12 @@ export function ContactForm() {
             <input autoComplete="address-level2" name="addressCity" placeholder="City" required />
           </label>
           <label>
-            State / province / region
-            <input autoComplete="address-level1" name="addressRegion" placeholder="State or region" required />
+            State / province / region (if applicable)
+            <input autoComplete="address-level1" name="addressRegion" placeholder="State or region" />
           </label>
           <label>
-            Postal code
-            <input autoComplete="postal-code" name="addressPostalCode" placeholder="Postal code" required />
+            Postal code (if applicable)
+            <input autoComplete="postal-code" name="addressPostalCode" placeholder="Postal code" />
           </label>
           <label>
             Country (optional)

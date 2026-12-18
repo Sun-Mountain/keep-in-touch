@@ -64,6 +64,20 @@ function getText(formData: FormData, name: string) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function hasMailingAddress(
+  addressLine1: string,
+  addressCity: string,
+  addressRegion: string,
+  addressPostalCode: string,
+  addressCountry: string,
+) {
+  return Boolean(
+    addressLine1 &&
+      addressCity &&
+      (addressRegion || addressPostalCode || addressCountry),
+  );
+}
+
 function normalizeTagName(name: string) {
   return name.normalize("NFKC").replace(/\s+/g, " ").toLowerCase();
 }
@@ -284,12 +298,18 @@ function parseContactForm(
     return { error: "An email address or phone number is required." };
   }
   if (
-    !values.addressLine1 ||
-    !values.addressCity ||
-    !values.addressRegion ||
-    !values.addressPostalCode
+    !hasMailingAddress(
+      values.addressLine1,
+      values.addressCity,
+      values.addressRegion,
+      values.addressPostalCode,
+      values.addressCountry,
+    )
   ) {
-    return { error: "Complete the required mailing address fields." };
+    return {
+      error:
+        "Enter a street address and city, plus a region, postal code, or country.",
+    };
   }
 
   let birthday: Date | null = null;
@@ -522,8 +542,19 @@ export async function updateContact(
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { error: "Enter a valid email address.", success: false };
   }
-  if (!addressLine1 || !addressCity || !addressRegion || !addressPostalCode) {
-    return { error: "Complete the required mailing address fields.", success: false };
+  if (
+    !hasMailingAddress(
+      addressLine1,
+      addressCity,
+      addressRegion,
+      addressPostalCode,
+      addressCountry,
+    )
+  ) {
+    return {
+      error: "Enter a street address and city, plus a region, postal code, or country.",
+      success: false,
+    };
   }
 
   let birthday: Date | null = null;
@@ -954,10 +985,9 @@ function validateSpreadsheetRow(row: SpreadsheetContactRow) {
   if (
     !row.addressLine1 ||
     !row.addressCity ||
-    !row.addressRegion ||
-    !row.addressPostalCode
+    (!row.addressRegion && !row.addressPostalCode && !row.addressCountry)
   ) {
-    return "complete all required mailing address fields.";
+    return "provide a street address and city, plus a region, postal code, or country.";
   }
   return null;
 }

@@ -27,13 +27,15 @@ export function groupContactsByAddress(contacts) {
   const groupsByAddress = new Map();
 
   for (const contact of contacts) {
-    const requiredParts = [
-      contact.addressLine1,
-      contact.addressCity,
+    const requiredParts = [contact.addressLine1, contact.addressCity];
+    const hasLocationDetail = [
       contact.addressRegion,
       contact.addressPostalCode,
-    ];
-    const key = requiredParts.every((part) => normalizeAddressPart(part))
+      contact.addressCountry,
+    ].some((part) => normalizeAddressPart(part));
+    const key =
+      requiredParts.every((part) => normalizeAddressPart(part)) &&
+      hasLocationDetail
       ? JSON.stringify(
           [
             contact.addressLine1,
