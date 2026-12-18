@@ -142,6 +142,17 @@ test("creates, deletes, adds, and removes address tags", async ({ page }) => {
   await page.getByRole("button", { name: "Add to your circle" }).click();
   await expect(page.getByRole("heading", { name: "Different Address Contact" })).toBeVisible();
 
+  const tagFilter = page.locator("#contact-tag-filter");
+  await tagFilter.selectOption({ label: "Neighbors" });
+  await page.getByRole("button", { name: "Apply filter" }).click();
+  await expect(page.locator(".contacts-heading > span")).toHaveText("2");
+  await expect(page.locator(".contact-list > .shared-address-card")).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Different Address Contact" })).toHaveCount(0);
+  await tagFilter.selectOption({ label: "All contacts" });
+  await page.getByRole("button", { name: "Apply filter" }).click();
+  await expect(page.locator(".contacts-heading > span")).toHaveText("3");
+  await expect(page.getByRole("heading", { name: "Different Address Contact" })).toBeVisible();
+
   await tagManager.getByLabel("Tag name").fill("Selected");
   await tagManager.getByRole("button", { name: "Create tag" }).click();
   const bulkTagSummary = page.locator(".bulk-address-tag-editor > summary");

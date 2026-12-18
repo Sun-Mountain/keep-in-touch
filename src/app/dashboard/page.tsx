@@ -215,7 +215,12 @@ function ContactPerson({
   );
 }
 
-export default async function Dashboard() {
+export default async function Dashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const query = await searchParams;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/");
 
@@ -264,7 +269,18 @@ export default async function Dashboard() {
         }))
       : [],
   );
-  const addressCount = contactGroups.filter((group) => group.key !== null).length;
+  const requestedTagId = typeof query.tag === "string" ? query.tag : "";
+  const selectedTag = tags.find((tag) => tag.id === requestedTagId);
+  const visibleContactGroups = selectedTag
+    ? contactGroups.filter((group) =>
+        group.addressTags.some((tag) => tag.id === selectedTag.id),
+      )
+    : contactGroups;
+  const visibleContactCount = visibleContactGroups.reduce(
+    (count, group) => count + group.contacts.length,
+    0,
+  );
+  const addressCount = visibleContactGroups.filter((group) => group.key !== null).length;
   return (
     <div className="dashboard-page">
       <header className="dashboard-header">
@@ -346,20 +362,49 @@ export default async function Dashboard() {
         <section className="contacts-section" aria-labelledby="contacts-title">
           <div className="contacts-heading">
             <h2 id="contacts-title">Your people</h2>
-            <span>{contacts.length}</span>
+            <span>{visibleContactCount}</span>
             <p className="address-count">
               {addressCount} unique {addressCount === 1 ? "address" : "addresses"}
             </p>
           </div>
+          {tags.length > 0 && (
+            <form action="/dashboard" className="contact-tag-filter" method="get">
+              <label htmlFor="contact-tag-filter">Filter contacts by tag</label>
+              <div>
+                <select
+                  defaultValue={selectedTag?.id ?? ""}
+                  id="contact-tag-filter"
+                  name="tag"
+                >
+                  <option value="">All contacts</option>
+                  {tags.map((tag) => (
+                    <option key={tag.id} value={tag.id}>
+                      {tag.name}
+                    </option>
+                  ))}
+                </select>
+                <button type="submit">Apply filter</button>
+              </div>
+            </form>
+          )}
           <BulkAddressTagEditor contacts={taggableContacts} tags={tags} />
-          {contacts.length === 0 ? (
+          {visibleContactCount === 0 ? (
             <div className="empty-contacts">
-              <p>Your circle is ready to grow.</p>
-              <span>Add someone to keep their details in one thoughtful place.</span>
+              {selectedTag ? (
+                <>
+                  <p>No contacts have the {selectedTag.name} tag.</p>
+                  <span>Choose All contacts to see your full circle.</span>
+                </>
+              ) : (
+                <>
+                  <p>Your circle is ready to grow.</p>
+                  <span>Add someone to keep their details in one thoughtful place.</span>
+                </>
+              )}
             </div>
           ) : (
             <ul className="contact-list">
-              {contactGroups.map((group) => {
+              {visibleContactGroups.map((group) => {
                 if (group.contacts.length === 1) {
                   const contact = group.contacts[0];
                   return (

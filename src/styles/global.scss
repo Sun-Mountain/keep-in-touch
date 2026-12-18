@@ -882,6 +882,46 @@ button {
   list-style: none;
 }
 
+.contact-tag-filter {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 12px;
+  border: 1px solid rgba(74, 78, 105, 0.14);
+  border-radius: 8px;
+  background: $content-bg;
+
+  label {
+    color: $grey-olive;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  select {
+    box-sizing: border-box;
+    min-height: 36px;
+    min-width: 180px;
+    padding: 7px 10px;
+    border: 1px solid rgba(74, 78, 105, 0.24);
+    border-radius: 5px;
+    background: #fff;
+    color: $space-indigo;
+    font: inherit;
+  }
+
+  button {
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+}
+
 .contact-card {
   padding: 20px;
 }
