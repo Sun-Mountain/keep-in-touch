@@ -196,7 +196,9 @@ test("creates, deletes, adds, and removes address tags", async ({ page }) => {
   await page.getByRole("button", { name: "Apply filter" }).click();
   await expect(page.locator(".contacts-heading > span")).toHaveText("1");
   await expect(page.getByRole("heading", { name: "Second Playwright Contact" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Playwright Contact" })).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { exact: true, name: "Playwright Contact" }),
+  ).toHaveCount(0);
   await nameFilter.fill("");
   await page.getByRole("button", { name: "Apply filter" }).click();
   await expect(page.locator(".contacts-heading > span")).toHaveText("3");
