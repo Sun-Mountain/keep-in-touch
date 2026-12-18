@@ -2,18 +2,26 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ContactOutreach } from "@/components/contact-outreach";
 import { auth } from "@/lib/auth";
-import { decryptContactDetails } from "@/lib/contact-crypto";
+import {
+  createAddressFingerprint,
+  decryptContactDetails,
+} from "@/lib/contact-crypto";
+import { groupContactsByAddress } from "@/lib/contact-grouping.js";
 import { db } from "@/lib/db";
+import { migrateLegacyContactTags } from "@/lib/address-tag-migration";
 
 export default async function OutreachPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/");
 
+  await migrateLegacyContactTags(session.user.id);
   const [
     storedContacts,
     userOutreachDefaults,
     gmailConnection,
     protonConnection,
+    tags,
+    savedAddressTags,
   ] = await Promise.all([
     db.contact.findMany({
       where: { userId: session.user.id },
@@ -34,11 +42,35 @@ export default async function OutreachPage() {
       where: { userId: session.user.id },
       select: { email: true },
     }),
+    db.tag.findMany({
+      where: { userId: session.user.id },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+    db.addressTag.findMany({
+      where: { userId: session.user.id },
+      select: {
+        addressFingerprint: true,
+        tag: { select: { id: true } },
+      },
+    }),
   ]);
   const contacts = storedContacts.map((contact) => ({
     id: contact.id,
     ...decryptContactDetails(contact),
   }));
+  const tagIdsByAddress = new Map<string, string[]>();
+  for (const addressTag of savedAddressTags) {
+    const tagIds = tagIdsByAddress.get(addressTag.addressFingerprint) ?? [];
+    tagIds.push(addressTag.tag.id);
+    tagIdsByAddress.set(addressTag.addressFingerprint, tagIds);
+  }
+  const contactsWithTags = groupContactsByAddress(contacts).flatMap((group) => {
+    const tagIds = group.key
+      ? tagIdsByAddress.get(createAddressFingerprint(group.key)) ?? []
+      : [];
+    return group.contacts.map((contact) => ({ ...contact, tagIds }));
+  });
 
   return (
     <div className="dashboard-page">
@@ -51,7 +83,7 @@ export default async function OutreachPage() {
       </header>
 
       <ContactOutreach
-        contacts={contacts.map(({
+        contacts={contactsWithTags.map(({
           id,
           name,
           email,
@@ -62,6 +94,7 @@ export default async function OutreachPage() {
           addressRegion,
           addressPostalCode,
           addressCountry,
+          tagIds,
         }) => ({
           id,
           name,
@@ -73,7 +106,9 @@ export default async function OutreachPage() {
           addressRegion,
           addressPostalCode,
           addressCountry,
+          tagIds,
         }))}
+        tags={tags}
         defaultOutreachSubject={
           userOutreachDefaults?.defaultOutreachSubject ?? null
         }

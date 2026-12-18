@@ -33,8 +33,10 @@ type OutreachContact = {
   addressRegion: string | null;
   addressPostalCode: string | null;
   addressCountry: string | null;
+  tagIds: string[];
 };
 
+type OutreachTag = { id: string; name: string };
 type Channel = "email" | "text";
 type Delivery = "draft" | "gmail" | "proton";
 
@@ -43,6 +45,7 @@ const MAX_VISIBLE_CONTACTS = 100;
 
 export function ContactOutreach({
   contacts,
+  tags,
   defaultOutreachSubject,
   defaultOutreachMessage,
   gmailEmail,
@@ -50,6 +53,7 @@ export function ContactOutreach({
   gmailOAuthConfigured,
 }: {
   contacts: OutreachContact[];
+  tags: OutreachTag[];
   defaultOutreachSubject: string | null;
   defaultOutreachMessage: string | null;
   gmailEmail: string | null;
@@ -60,6 +64,7 @@ export function ContactOutreach({
   const [delivery, setDelivery] = useState<Delivery>("draft");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
+  const [selectedTagId, setSelectedTagId] = useState("");
   const [subject, setSubject] = useState(
     defaultOutreachSubject ?? DEFAULT_OUTREACH_SUBJECT,
   );
@@ -106,11 +111,25 @@ export function ContactOutreach({
     channel === "email" ? Boolean(contact.email) : Boolean(contact.phone),
   );
   const normalizedSearch = search.trim().toLowerCase();
-  const filteredContacts = availableContacts.filter((contact) =>
-    [contact.name, contact.email, contact.phone]
-      .filter(Boolean)
-      .some((value) => value!.toLowerCase().includes(normalizedSearch)),
-  );
+  const selectedTag = tags.find((tag) => tag.id === selectedTagId);
+  const filteredContacts = availableContacts.filter((contact) => {
+    const matchesTag = !selectedTagId || contact.tagIds.includes(selectedTagId);
+    const matchesSearch = [contact.name, contact.email, contact.phone].some(
+      (value) => value?.toLowerCase().includes(normalizedSearch) ?? false,
+    );
+    return matchesTag && matchesSearch;
+  });
+  const noContactMatchMessage = selectedTag
+    ? normalizedSearch
+      ? `No contacts tagged "${selectedTag.name}" with a saved ${
+          channel === "email" ? "email address" : "phone number"
+        } match your search.`
+      : `No contacts tagged "${selectedTag.name}" have a saved ${
+          channel === "email" ? "email address" : "phone number"
+        }.`
+    : `No contacts with a saved ${
+        channel === "email" ? "email address" : "phone number"
+      } match${normalizedSearch ? " your search" : ""}.`;
   const visibleContacts = filteredContacts.slice(0, MAX_VISIBLE_CONTACTS);
   const selectableContacts = filteredContacts.slice(0, MAX_OUTREACH_RECIPIENTS);
   const sentContactIds = new Set(
@@ -284,6 +303,22 @@ export function ContactOutreach({
               value={search}
             />
           </label>
+          {tags.length > 0 && (
+            <label className="outreach-tag-filter">
+              Filter by tag
+              <select
+                onChange={(event) => setSelectedTagId(event.currentTarget.value)}
+                value={selectedTagId}
+              >
+                <option value="">All tags</option>
+                {tags.map((tag) => (
+                  <option key={tag.id} value={tag.id}>
+                    {tag.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <button
             onClick={() => {
               setSelectedIds(
@@ -299,14 +334,12 @@ export function ContactOutreach({
           >
             {allSelectableSelected
               ? "Clear selection"
-              : `Select first ${Math.min(filteredContacts.length, MAX_OUTREACH_RECIPIENTS)} matches`}
+              : "Select All"}
           </button>
         </div>
 
         {filteredContacts.length === 0 ? (
-          <p className="outreach-muted">
-            No contacts with a {channel === "email" ? "saved email address" : "saved phone number"} match.
-          </p>
+          <p className="outreach-muted">{noContactMatchMessage}</p>
         ) : (
           <ul className="outreach-contact-list">
             {visibleContacts.map((contact) => {

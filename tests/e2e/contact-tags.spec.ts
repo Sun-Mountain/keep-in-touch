@@ -127,6 +127,77 @@ test("creates, deletes, adds, and removes address tags", async ({ page }) => {
     "Neighbors",
   );
 
+  const isAddContactOpen = await addContactSummary.evaluate((summary) =>
+    summary.parentElement?.hasAttribute("open"),
+  );
+  if (!isAddContactOpen) await addContactSummary.click();
+  await page.getByLabel("Name", { exact: true }).fill("Different Address Contact");
+  await page.getByRole("textbox", { name: "Email", exact: true }).fill(
+    "different-address@example.test",
+  );
+  await page.getByLabel("Street address").fill("456 Other Street");
+  await page.getByLabel("City").fill("Testville");
+  await page.getByLabel("State / province / region").fill("Test State");
+  await page.getByLabel("Postal code").fill("12345");
+  await page.getByRole("button", { name: "Add to your circle" }).click();
+  await expect(page.getByRole("heading", { name: "Different Address Contact" })).toBeVisible();
+
+  const tagFilter = page.locator("#contact-tag-filter");
+  await tagFilter.selectOption({ label: "Neighbors" });
+  await page.getByRole("button", { name: "Apply filter" }).click();
+  await expect(page.locator(".contacts-heading > span")).toHaveText("2");
+  await expect(page.locator(".contact-list > .shared-address-card")).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Different Address Contact" })).toHaveCount(0);
+  await tagFilter.selectOption({ label: "All contacts" });
+  await page.getByRole("button", { name: "Apply filter" }).click();
+  await expect(page.locator(".contacts-heading > span")).toHaveText("3");
+  await expect(page.getByRole("heading", { name: "Different Address Contact" })).toBeVisible();
+
+  await tagManager.getByLabel("Tag name").fill("Selected");
+  await tagManager.getByRole("button", { name: "Create tag" }).click();
+  await expect(tagManager.getByRole("list", { name: "Created tags" })).toContainText(
+    "Selected",
+  );
+  const bulkTagSummary = page.locator(".bulk-address-tag-editor > summary");
+  const isBulkTagEditorOpen = await bulkTagSummary.evaluate((summary) =>
+    summary.parentElement?.hasAttribute("open"),
+  );
+  if (!isBulkTagEditorOpen) await bulkTagSummary.click();
+  const bulkTagEditor = page.locator(".bulk-address-tag-editor");
+  const firstContactCheckbox = bulkTagEditor.getByLabel("Select Playwright Contact");
+  const secondContactCheckbox = bulkTagEditor.getByLabel("Select Second Playwright Contact");
+  const otherAddressCheckbox = bulkTagEditor.getByLabel("Select Different Address Contact");
+  const bulkTagSelect = bulkTagEditor.getByLabel("Tag");
+  await bulkTagSelect.selectOption({ label: "Neighbors" });
+  await expect(firstContactCheckbox).toBeChecked();
+  await expect(secondContactCheckbox).toBeChecked();
+  await expect(otherAddressCheckbox).not.toBeChecked();
+  await bulkTagSelect.selectOption({ label: "Selected" });
+  await expect(firstContactCheckbox).not.toBeChecked();
+  await expect(secondContactCheckbox).not.toBeChecked();
+  await expect(otherAddressCheckbox).not.toBeChecked();
+  await firstContactCheckbox.check();
+  await expect(firstContactCheckbox).toBeChecked();
+  await expect(secondContactCheckbox).toBeChecked();
+  await otherAddressCheckbox.check();
+  await expect(otherAddressCheckbox).toBeChecked();
+  const selectedTagChips = page
+    .locator(".contact-tag-chips > li")
+    .filter({ hasText: "Selected" });
+  await expect(selectedTagChips).toHaveCount(2);
+
+  await expect(firstContactCheckbox).toBeChecked();
+  await expect(secondContactCheckbox).toBeChecked();
+  await expect(otherAddressCheckbox).toBeChecked();
+  await firstContactCheckbox.uncheck();
+  await expect(firstContactCheckbox).not.toBeChecked();
+  await expect(secondContactCheckbox).not.toBeChecked();
+  await expect(otherAddressCheckbox).toBeChecked();
+  await otherAddressCheckbox.uncheck();
+  await expect(otherAddressCheckbox).not.toBeChecked();
+  await expect(selectedTagChips).toHaveCount(0);
+
+  await tagManager.getByRole("button", { name: "Delete tag Selected" }).click();
   await tagManager.getByRole("button", { name: "Delete tag Friends" }).click();
   await expect(addressTags).not.toContainText("Friends");
   await tagManager.getByRole("button", { name: "Delete tag Neighbors" }).click();

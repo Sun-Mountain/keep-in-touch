@@ -18,6 +18,7 @@ type MailingAddressContact = {
   addressRegion: string | null;
   addressPostalCode: string | null;
   addressCountry: string | null;
+  tagIds?: string[];
   sentAt?: Date | null;
   addressLabelName?: string | null;
   mailingListAddressLabelName?: string | null;
@@ -28,6 +29,7 @@ type SavedMailingList = {
   name: string;
   contacts: MailingAddressContact[];
 };
+type MailingListTag = { id: string; name: string };
 
 const initialState: CreateMailingListState = { status: "idle" };
 
@@ -47,12 +49,15 @@ function addressLines(contact: MailingAddressContact) {
 export function MailingLists({
   contacts,
   mailingLists,
+  tags,
 }: {
   contacts: MailingAddressContact[];
   mailingLists: SavedMailingList[];
+  tags: MailingListTag[];
 }) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [contactSearch, setContactSearch] = useState("");
+  const [selectedTagId, setSelectedTagId] = useState("");
   const [printingListId, setPrintingListId] = useState<string | null>(null);
   const [isUpdatingSentStatus, startSentStatusTransition] = useTransition();
   const [createState, createAction, isPending] = useActionState(
@@ -74,10 +79,14 @@ export function MailingLists({
       contact.addressPostalCode?.trim(),
   );
   const normalizedSearch = contactSearch.trim().toLowerCase();
-  const visibleContacts = eligibleContacts.filter((contact) =>
+  const contactsMatchingTag = eligibleContacts.filter(
+    (contact) => !selectedTagId || contact.tagIds?.includes(selectedTagId),
+  );
+  const visibleContacts = contactsMatchingTag.filter((contact) =>
     contact.name.toLowerCase().includes(normalizedSearch),
   );
   const visibleContactIds = visibleContacts.map((contact) => contact.id);
+  const hasActiveFilters = Boolean(normalizedSearch || selectedTagId);
   const allVisibleSelected =
     visibleContacts.length > 0 &&
     visibleContacts.every((contact) => selectedIds.includes(contact.id));
@@ -122,6 +131,22 @@ export function MailingLists({
               />
             </label>
           )}
+          {tags.length > 0 && (
+            <label className="mailing-list-tag-filter">
+              Filter contacts by tag
+              <select
+                onChange={(event) => setSelectedTagId(event.currentTarget.value)}
+                value={selectedTagId}
+              >
+                <option value="">All tags</option>
+                {tags.map((tag) => (
+                  <option key={tag.id} value={tag.id}>
+                    {tag.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="mailing-list-selection-heading">
             <span>{selectedIds.length} selected</span>
             <button
@@ -136,8 +161,8 @@ export function MailingLists({
               type="button"
             >
               {allVisibleSelected
-                ? normalizedSearch ? "Clear shown" : "Clear selection"
-                : normalizedSearch ? "Select all shown" : "Select all contacts"}
+                ? hasActiveFilters ? "Clear shown" : "Clear selection"
+                : hasActiveFilters ? "Select all shown" : "Select all contacts"}
             </button>
           </div>
           {eligibleContacts.length === 0 ? (
@@ -145,7 +170,13 @@ export function MailingLists({
               Add contacts with a complete mailing address to create a list.
             </p>
           ) : visibleContacts.length === 0 ? (
-            <p className="outreach-muted">No contacts match your search.</p>
+            <p className="outreach-muted">
+              {selectedTagId
+                ? normalizedSearch
+                  ? "No contacts with this tag match your search."
+                  : "No contacts have this tag."
+                : "No contacts match your search."}
+            </p>
           ) : (
             <ul className="mailing-list-contact-options">
               {visibleContacts.map((contact) => (

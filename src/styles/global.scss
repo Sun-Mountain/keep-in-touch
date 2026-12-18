@@ -401,6 +401,18 @@ button {
     color: $space-indigo;
     font: inherit;
   }
+
+  select {
+    box-sizing: border-box;
+    min-height: 40px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid rgba(74, 78, 105, 0.24);
+    border-radius: 5px;
+    background: #fff;
+    color: $space-indigo;
+    font: inherit;
+  }
 }
 
 .outreach-contact-list,
@@ -882,6 +894,46 @@ button {
   list-style: none;
 }
 
+.contact-tag-filter {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 12px;
+  border: 1px solid rgba(74, 78, 105, 0.14);
+  border-radius: 8px;
+  background: $content-bg;
+
+  label {
+    color: $grey-olive;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  select {
+    box-sizing: border-box;
+    min-height: 36px;
+    min-width: 180px;
+    padding: 7px 10px;
+    border: 1px solid rgba(74, 78, 105, 0.24);
+    border-radius: 5px;
+    background: #fff;
+    color: $space-indigo;
+    font: inherit;
+  }
+
+  button {
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+}
+
 .contact-card {
   padding: 20px;
 }
@@ -909,6 +961,92 @@ button {
     margin-top: 3px;
     color: $grey-olive;
     font-size: 12px;
+  }
+}
+
+.bulk-address-tag-editor {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid rgba(74, 78, 105, 0.14);
+  border-radius: 8px;
+  background: $content-bg;
+
+  summary {
+    color: $space-indigo;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  > p {
+    margin: 0;
+    color: $grey-olive;
+    font-size: 12px;
+  }
+
+  fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 10px;
+    border: 1px solid rgba(74, 78, 105, 0.14);
+    border-radius: 6px;
+  }
+
+  legend,
+  .bulk-tag-actions > label {
+    color: $grey-olive;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  fieldset ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 8px;
+    max-height: 220px;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    list-style: none;
+  }
+
+  fieldset label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: $space-indigo;
+    font-size: 12px;
+  }
+
+  input[type="checkbox"] {
+    accent-color: $dusty-grape;
+  }
+
+  select {
+    box-sizing: border-box;
+    min-height: 36px;
+    max-width: 320px;
+    padding: 7px 10px;
+    border: 1px solid rgba(74, 78, 105, 0.24);
+    border-radius: 5px;
+    background: #fff;
+    color: $space-indigo;
+    font: inherit;
+  }
+}
+
+.bulk-tag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  margin: 15px 0;
+
+  > label {
+    flex-basis: 100%;
   }
 }
 
@@ -1387,6 +1525,22 @@ button {
   }
 }
 
+.mailing-list-builder > .mailing-list-tag-filter {
+  margin-top: 14px;
+
+  select {
+    box-sizing: border-box;
+    min-height: 40px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid rgba(74, 78, 105, 0.24);
+    border-radius: 5px;
+    background: #fff;
+    color: $space-indigo;
+    font: inherit;
+  }
+}
+
 .mailing-list-selection-heading {
   display: flex;
   align-items: center;
@@ -1565,6 +1719,18 @@ button {
     font-size: 12px;
     line-height: 1.5;
     overflow-wrap: anywhere;
+  }
+}
+
+.bulk-tag-contact-selection {
+  ul {
+    li {
+      label {
+        &:hover {
+          cursor: pointer;
+        }
+      }
+    }
   }
 }
 
