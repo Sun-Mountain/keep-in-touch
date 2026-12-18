@@ -60,9 +60,15 @@ test("prepares individual personal email and text drafts for selected contacts",
 
   await page.getByRole("checkbox", { name: "Select Jamie Taylor" }).check();
   const previewBody = await page.locator(".outreach-preview p").textContent();
-  expect(previewBody).toContain(
-    "\n\nIs this address still correct?\n123 Test Street\nTestville, Test State, 12345",
-  );
+  const expectedDefaultBody = `Hi Jamie Taylor,
+
+I'm checking whether I have your current contact information. Is what I have for you still up to date? Let me know if anything has changed.
+
+123 Test Street
+Testville, Test State, 12345
+
+Thanks!`;
+  expect(previewBody).toBe(expectedDefaultBody);
   await page.getByRole("button", { name: "Prepare email drafts" }).click();
   const emailDraft = page.getByRole("link", {
     name: "Open email draft for Jamie Taylor",
@@ -73,10 +79,7 @@ test("prepares individual personal email and text drafts for selected contacts",
   const emailDraftBody = new URLSearchParams(
     (emailHref ?? "").split("?")[1],
   ).get("body");
-  expect(emailDraftBody).toContain("Hi Jamie Taylor");
-  expect(emailDraftBody).toContain(
-    "Is this address still correct?\n123 Test Street\nTestville, Test State, 12345",
-  );
+  expect(emailDraftBody).toBe(expectedDefaultBody);
   await page.locator(".outreach-field textarea").fill(
     "Hi {{name}},\n\nPlease check:\n{{address}}\n\nThanks!",
   );
