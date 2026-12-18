@@ -15,7 +15,10 @@ import {
   hasSameContactInformation,
   normalizeContactName,
 } from "@/lib/contact-duplicates.js";
-import { groupContactsByAddress } from "@/lib/contact-grouping.js";
+import {
+  groupContactsByAddress,
+  hasMailingAddress,
+} from "@/lib/contact-grouping.js";
 import {
   type ContactImportUpdate,
   type ContactInputValues,
@@ -62,20 +65,6 @@ async function getUserId() {
 function getText(formData: FormData, name: string) {
   const value = formData.get(name);
   return typeof value === "string" ? value.trim() : "";
-}
-
-function hasMailingAddress(
-  addressLine1: string,
-  addressCity: string,
-  addressRegion: string,
-  addressPostalCode: string,
-  addressCountry: string,
-) {
-  return Boolean(
-    addressLine1 &&
-      addressCity &&
-      (addressRegion || addressPostalCode || addressCountry),
-  );
 }
 
 function normalizeTagName(name: string) {
@@ -298,13 +287,7 @@ function parseContactForm(
     return { error: "An email address or phone number is required." };
   }
   if (
-    !hasMailingAddress(
-      values.addressLine1,
-      values.addressCity,
-      values.addressRegion,
-      values.addressPostalCode,
-      values.addressCountry,
-    )
+    !hasMailingAddress(values)
   ) {
     return {
       error:
@@ -543,13 +526,13 @@ export async function updateContact(
     return { error: "Enter a valid email address.", success: false };
   }
   if (
-    !hasMailingAddress(
+    !hasMailingAddress({
       addressLine1,
       addressCity,
       addressRegion,
       addressPostalCode,
       addressCountry,
-    )
+    })
   ) {
     return {
       error: "Enter a street address and city, plus a region, postal code, or country.",

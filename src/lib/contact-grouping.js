@@ -8,6 +8,12 @@
  *   addressCountry: string | null;
  * }} AddressFields
  */
+/**
+ * @typedef {Pick<
+ *   AddressFields,
+ *   "addressLine1" | "addressCity" | "addressRegion" | "addressPostalCode" | "addressCountry"
+ * >} MailingAddressEligibilityFields
+ */
 
 function normalizeAddressPart(value) {
   return (value ?? "")
@@ -15,6 +21,23 @@ function normalizeAddressPart(value) {
     .trim()
     .replace(/\s+/g, " ")
     .toLowerCase();
+}
+
+/**
+ * @param {MailingAddressEligibilityFields} contact
+ */
+export function hasMailingAddress(contact) {
+  const requiredParts = [contact.addressLine1, contact.addressCity];
+  const hasLocationDetail = [
+    contact.addressRegion,
+    contact.addressPostalCode,
+    contact.addressCountry,
+  ].some((part) => normalizeAddressPart(part));
+
+  return (
+    requiredParts.every((part) => normalizeAddressPart(part)) &&
+    hasLocationDetail
+  );
 }
 
 /**
@@ -27,15 +50,7 @@ export function groupContactsByAddress(contacts) {
   const groupsByAddress = new Map();
 
   for (const contact of contacts) {
-    const requiredParts = [contact.addressLine1, contact.addressCity];
-    const hasLocationDetail = [
-      contact.addressRegion,
-      contact.addressPostalCode,
-      contact.addressCountry,
-    ].some((part) => normalizeAddressPart(part));
-    const key =
-      requiredParts.every((part) => normalizeAddressPart(part)) &&
-      hasLocationDetail
+    const key = hasMailingAddress(contact)
       ? JSON.stringify(
           [
             contact.addressLine1,

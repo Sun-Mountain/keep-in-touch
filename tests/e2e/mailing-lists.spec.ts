@@ -158,8 +158,9 @@ test("saves, prints, and deletes reusable lists from all or selected contacts", 
   );
   await page.getByLabel("Street address").fill("456 Other Street");
   await page.getByLabel("City").fill("Testville");
-  await page.getByLabel("State / province / region").fill("Test State");
-  await page.getByLabel("Postal code").fill("12345");
+  await page.getByLabel("State / province / region").fill("");
+  await page.getByLabel("Postal code").fill("");
+  await page.getByLabel("Country (optional)").fill("New Zealand");
   await page.getByRole("button", { name: "Add to your circle" }).click();
   await expect(page.getByRole("heading", { name: "Unlisted Contact" })).toBeVisible();
 
@@ -175,6 +176,20 @@ test("saves, prints, and deletes reusable lists from all or selected contacts", 
   ).toContainText("Household");
 
   await page.goto("/dashboard/mailing-lists");
+  await listSection.getByLabel("List name").fill("International addresses");
+  await listSection.getByRole("checkbox", { name: /Unlisted Contact/ }).check();
+  await listSection.getByRole("button", { name: "Save mailing list" }).click();
+  const internationalList = listSection
+    .locator(".saved-mailing-list")
+    .filter({ hasText: "International addresses" });
+  await expect(internationalList.locator("summary")).toContainText(
+    "1 person · 1 address",
+  );
+  await internationalList.locator("summary").click();
+  await expect(internationalList.locator(".mailing-address-labels")).toContainText(
+    "New Zealand",
+  );
+
   const mailingListTagFilter = page.getByLabel("Filter contacts by tag");
   await mailingListTagFilter.selectOption({ label: "Household" });
   await expect(listSection.locator(".mailing-list-contact-options > li")).toHaveCount(2);

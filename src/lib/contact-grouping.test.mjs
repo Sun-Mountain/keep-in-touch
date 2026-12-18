@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupContactsByAddress } from "./contact-grouping.js";
+import {
+  groupContactsByAddress,
+  hasMailingAddress,
+} from "./contact-grouping.js";
 
 test("groups complete addresses after normalizing case and whitespace", () => {
   const contacts = [
@@ -89,4 +92,29 @@ test("groups international addresses when region and postal code are absent", ()
   );
   assert.ok(groups[0].key);
   assert.equal(groups[1].key, null);
+});
+
+test("accepts a country as the required location detail for a mailing address", () => {
+  assert.equal(
+    hasMailingAddress({
+      addressLine1: "9 Lochinvar Place",
+      addressLine2: "Hairini",
+      addressCity: "Tauranga",
+      addressRegion: null,
+      addressPostalCode: null,
+      addressCountry: "New Zealand",
+    }),
+    true,
+  );
+  assert.equal(
+    hasMailingAddress({
+      addressLine1: "9 Lochinvar Place",
+      addressLine2: null,
+      addressCity: "Tauranga",
+      addressRegion: null,
+      addressPostalCode: null,
+      addressCountry: null,
+    }),
+    false,
+  );
 });
