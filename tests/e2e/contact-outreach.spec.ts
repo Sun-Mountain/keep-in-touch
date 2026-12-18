@@ -77,6 +77,16 @@ test("prepares individual personal email and text drafts for selected contacts",
   expect(emailDraftBody).toContain(
     "Is this address still correct?\n123 Test Street\nTestville, Test State, 12345",
   );
+  await page.locator(".outreach-field textarea").fill(
+    "Hi {{name}},\n\nPlease check:\n{{address}}\n\nThanks!",
+  );
+  const customEmailHref = await emailDraft.getAttribute("href");
+  const customEmailBody = new URLSearchParams(
+    (customEmailHref ?? "").split("?")[1],
+  ).get("body");
+  expect(customEmailBody).toBe(
+    "Hi Jamie Taylor,\n\nPlease check:\n123 Test Street\nTestville, Test State, 12345\n\nThanks!",
+  );
 
   const client = new Client({
     connectionString: process.env.PLAYWRIGHT_DATABASE_URL,

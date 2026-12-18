@@ -62,3 +62,21 @@ test("renders the exact message with a blank line before the address confirmatio
     "Hi Jamie Taylor,\n\nThanks!\n\nIs this address still correct?\n123 Test Street\nTestville, Test State, 12345",
   );
 });
+
+test("inserts only the formatted address where the address placeholder appears", () => {
+  assert.equal(
+    renderOutreachDraftMessage(
+      "Hi {{name}},\n\nPlease check:\n{{ address }}\n\nThanks!",
+      "Jamie Taylor",
+      {
+        addressLine1: "123 Test Street",
+        addressLine2: null,
+        addressCity: "Testville",
+        addressRegion: "Test State",
+        addressPostalCode: "12345",
+        addressCountry: null,
+      },
+    ),
+    "Hi Jamie Taylor,\n\nPlease check:\n123 Test Street\nTestville, Test State, 12345\n\nThanks!",
+  );
+});

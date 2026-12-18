@@ -6,6 +6,8 @@ export const DEFAULT_OUTREACH_MESSAGE = `Hi {{name}},
 
 I'm checking whether I have your current contact information. Is what I have for you still up to date? Let me know if anything has changed.
 
+{{address}}
+
 Thanks!`;
 
 /**
@@ -43,9 +45,21 @@ export function formatOutreachAddress(contact) {
     .join("\n");
 }
 
-/** @param {string} template @param {string} name */
-export function renderOutreachTemplate(template, name) {
-  return template.replace(/\{\{\s*name\s*\}\}/gi, () => name);
+/**
+ * @param {string} template
+ * @param {string} name
+ * @param {OutreachAddress} [contact]
+ */
+export function renderOutreachTemplate(template, name, contact) {
+  const address = contact ? formatOutreachAddress(contact) : "";
+
+  return template.replace(
+    /\{\{\s*(name|address)\s*\}\}/gi,
+    (placeholder, token) => {
+      if (token.toLowerCase() === "name") return name;
+      return contact ? address : placeholder;
+    },
+  );
 }
 
 /**
@@ -54,9 +68,11 @@ export function renderOutreachTemplate(template, name) {
  * @param {OutreachAddress} contact
  */
 export function renderOutreachDraftMessage(template, name, contact) {
-  const message = renderOutreachTemplate(template, name);
   const address = formatOutreachAddress(contact);
-  return address
+  const hasAddressPlaceholder = /\{\{\s*address\s*\}\}/i.test(template);
+  const message = renderOutreachTemplate(template, name, contact);
+
+  return address && !hasAddressPlaceholder
     ? `${message}\n\nIs this address still correct?\n${address}`
     : message;
 }

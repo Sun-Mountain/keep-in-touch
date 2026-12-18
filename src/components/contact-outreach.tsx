@@ -314,12 +314,13 @@ export function ContactOutreach({
           maxLength={5_000}
           onChange={(event) => setMessage(event.currentTarget.value)}
           required
-          rows={5}
+          rows={7}
           value={message}
         />
         <span>
-          Use {"{{name}}"} to personalize each message. The address confirmation
-          is added after a blank line.
+          Use {"{{name}}"} to personalize each message and {"{{address}}"} to
+          place the formatted address. Drafts append an address confirmation
+          after a blank line when omitted.
         </span>
       </label>
 
@@ -334,11 +335,17 @@ export function ContactOutreach({
             </strong>
           )}
           <p>
-            {renderOutreachDraftMessage(
-              message,
-              firstSelected.name,
-              firstSelected,
-            )}
+            {activeProvider
+              ? renderOutreachTemplate(
+                  message,
+                  firstSelected.name,
+                  firstSelected,
+                )
+              : renderOutreachDraftMessage(
+                  message,
+                  firstSelected.name,
+                  firstSelected,
+                )}
           </p>
         </div>
       )}

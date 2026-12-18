@@ -212,6 +212,14 @@ export async function sendEmailOutreach(
     return {
       name: recipient.details.name,
       email,
+      address: {
+        addressLine1: recipient.details.addressLine1,
+        addressLine2: recipient.details.addressLine2,
+        addressCity: recipient.details.addressCity,
+        addressRegion: recipient.details.addressRegion,
+        addressPostalCode: recipient.details.addressPostalCode,
+        addressCountry: recipient.details.addressCountry,
+      },
       valid: isValidOutreachEmail(email),
     };
   });
@@ -283,7 +291,11 @@ export async function sendEmailOutreach(
             subjectTemplate,
             recipient.name.replace(/[\r\n]+/g, " "),
           ),
-          renderOutreachTemplate(messageTemplate, recipient.name),
+          renderOutreachTemplate(
+            messageTemplate,
+            recipient.name,
+            recipient.address,
+          ),
         );
         sent += 1;
         sentContactIds.push(contactIds[index]);
