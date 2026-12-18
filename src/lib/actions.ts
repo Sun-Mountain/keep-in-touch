@@ -184,6 +184,66 @@ export async function removeAddressTag(formData: FormData) {
   revalidatePath("/dashboard");
 }
 
+export async function updateAddressTagsForContacts(formData: FormData) {
+  const userId = await getUserId();
+  const tagId = getText(formData, "tagId");
+  const operation = getText(formData, "operation");
+  const selectedIds = formData.getAll("contactId");
+  if (!tagId || (operation !== "add" && operation !== "remove")) {
+    throw new Error("A tag and valid operation are required.");
+  }
+  if (
+    selectedIds.length === 0 ||
+    !selectedIds.every((id): id is string => typeof id === "string" && id.trim().length > 0)
+  ) {
+    throw new Error("Select at least one valid contact.");
+  }
+
+  const contactIds = [...new Set(selectedIds.map((id) => id.trim()))];
+  const [tag, storedContacts] = await Promise.all([
+    db.tag.findFirst({ where: { id: tagId, userId }, select: { id: true } }),
+    db.contact.findMany({
+      where: { id: { in: contactIds }, userId },
+    }),
+  ]);
+  if (!tag) throw new Error("That tag could not be found.");
+  if (storedContacts.length !== contactIds.length) {
+    throw new Error("One or more selected contacts could not be found.");
+  }
+
+  const addressGroups = groupContactsByAddress(
+    storedContacts.map((contact) => decryptContactDetails(contact)),
+  );
+  const addressKeys = addressGroups.map((group) => {
+    if (!group.key) {
+      throw new Error("Every selected contact must have a complete mailing address.");
+    }
+    return group.key;
+  });
+  const addressFingerprints = [...new Set(addressKeys.map(createAddressFingerprint))];
+
+  if (operation === "add") {
+    await db.addressTag.createMany({
+      data: addressFingerprints.map((addressFingerprint) => ({
+        userId,
+        addressFingerprint,
+        tagId,
+      })),
+      skipDuplicates: true,
+    });
+  } else {
+    await db.addressTag.deleteMany({
+      where: {
+        userId,
+        addressFingerprint: { in: addressFingerprints },
+        tagId,
+      },
+    });
+  }
+
+  revalidatePath("/dashboard");
+}
+
 function mailingAddressChanged(before: ContactDetails, after: ContactDetails) {
   const fields = [
     "addressLine1",

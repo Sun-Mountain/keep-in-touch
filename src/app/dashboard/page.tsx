@@ -10,6 +10,7 @@ import { ContactEditor } from "@/components/contact-editor";
 import { ContactImportForm } from "@/components/contact-import-form";
 import { ContactForm } from "@/components/contact-form";
 import { AddressTagPicker } from "@/components/address-tag-picker";
+import { BulkAddressTagEditor } from "@/components/bulk-address-tag-editor";
 import { EraseContactsButton } from "@/components/erase-contacts-button";
 import { AddressLabelNameEditor } from "@/components/address-label-name-editor";
 import type { Contact } from "@/generated/prisma/client";
@@ -254,6 +255,15 @@ export default async function Dashboard() {
       ? tagsByAddress.get(createAddressFingerprint(group.key)) ?? []
       : [],
   }));
+  const taggableContacts = contactGroups.flatMap((group) =>
+    group.key
+      ? group.contacts.map(({ id, name }) => ({
+          id,
+          name,
+          tagIds: group.addressTags.map((tag) => tag.id),
+        }))
+      : [],
+  );
   const addressCount = contactGroups.filter((group) => group.key !== null).length;
   return (
     <div className="dashboard-page">
@@ -341,6 +351,7 @@ export default async function Dashboard() {
               {addressCount} unique {addressCount === 1 ? "address" : "addresses"}
             </p>
           </div>
+          <BulkAddressTagEditor contacts={taggableContacts} tags={tags} />
           {contacts.length === 0 ? (
             <div className="empty-contacts">
               <p>Your circle is ready to grow.</p>
