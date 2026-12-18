@@ -20,7 +20,16 @@ import {
   decryptContactDetails,
 } from "@/lib/contact-crypto";
 import type { ContactDetails } from "@/lib/contact-crypto";
-import { groupContactsByAddress } from "@/lib/contact-grouping.js";
+import {
+  CONTACT_INFO_FILTER_OPTIONS,
+  CONTACT_SORT_OPTIONS,
+  groupContactsByAddress,
+  hasMissingContactInfo,
+  isContactInfoFilter,
+  isContactSortOrder,
+  matchesContactInfoFilter,
+  sortContacts,
+} from "@/lib/contact-grouping.js";
 import { db } from "@/lib/db";
 import { migrateLegacyContactTags } from "@/lib/address-tag-migration";
 
@@ -124,7 +133,7 @@ function ContactPerson({
         <div>
           <h3>{contact.name}</h3>
           {contact.company && <p>{contact.company}</p>}
-          {!contact.email && !contact.phone && (
+          {hasMissingContactInfo(contact) && (
             <span className="missing-info-badge">Important info missing</span>
           )}
         </div>
@@ -225,6 +234,10 @@ export default async function Dashboard({
   if (!session) redirect("/");
 
   await migrateLegacyContactTags(session.user.id);
+  const requestedSortOrder =
+    typeof query.sort === "string" && isContactSortOrder(query.sort)
+      ? query.sort
+      : "first-asc";
   const [storedContacts, tags, savedAddressTags] = await Promise.all([
     db.contact.findMany({
       where: { userId: session.user.id },
@@ -243,10 +256,13 @@ export default async function Dashboard({
       },
     }),
   ]);
-  const contacts = storedContacts.map((contact) => ({
-    ...contact,
-    ...decryptContactDetails(contact),
-  }));
+  const contacts = sortContacts(
+    storedContacts.map((contact) => ({
+      ...contact,
+      ...decryptContactDetails(contact),
+    })),
+    requestedSortOrder,
+  );
   const tagsByAddress = new Map<string, TagOption[]>();
   for (const addressTag of savedAddressTags) {
     const tagsForAddress =
@@ -271,11 +287,28 @@ export default async function Dashboard({
   );
   const requestedTagId = typeof query.tag === "string" ? query.tag : "";
   const selectedTag = tags.find((tag) => tag.id === requestedTagId);
-  const visibleContactGroups = selectedTag
-    ? contactGroups.filter((group) =>
+  const requestedName = typeof query.name === "string" ? query.name.trim() : "";
+  const normalizedName = requestedName.toLowerCase();
+  const requestedInfoFilter =
+    typeof query.info === "string" && isContactInfoFilter(query.info)
+      ? query.info
+      : "all";
+  const visibleContactGroups = contactGroups
+    .filter(
+      (group) =>
+        !selectedTag ||
         group.addressTags.some((tag) => tag.id === selectedTag.id),
-      )
-    : contactGroups;
+    )
+    .map((group) => ({
+      ...group,
+      contacts: group.contacts.filter(
+        (contact) =>
+          (!normalizedName ||
+            contact.name.toLowerCase().includes(normalizedName)) &&
+          matchesContactInfoFilter(contact, requestedInfoFilter),
+      ),
+    }))
+    .filter((group) => group.contacts.length > 0);
   const visibleContactCount = visibleContactGroups.reduce(
     (count, group) => count + group.contacts.length,
     0,
@@ -367,34 +400,90 @@ export default async function Dashboard({
               {addressCount} unique {addressCount === 1 ? "address" : "addresses"}
             </p>
           </div>
-          {tags.length > 0 && (
-            <form action="/dashboard" className="contact-tag-filter" method="get">
-              <label htmlFor="contact-tag-filter">Filter contacts by tag</label>
-              <div>
+          <form action="/dashboard" className="contact-tag-filter" method="get">
+            <div>
+              <label htmlFor="contact-name-filter">
+                Filter contacts by name
+                <input
+                  defaultValue={requestedName}
+                  id="contact-name-filter"
+                  name="name"
+                  placeholder="Start typing a name"
+                  type="search"
+                />
+              </label>
+              {tags.length > 0 && (
+                <label htmlFor="contact-tag-filter">
+                  Filter contacts by tag
+                  <select
+                    defaultValue={selectedTag?.id ?? ""}
+                    id="contact-tag-filter"
+                    name="tag"
+                  >
+                    <option value="">All contacts</option>
+                    {tags.map((tag) => (
+                      <option key={tag.id} value={tag.id}>
+                        {tag.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label htmlFor="contact-info-filter">
+                Filter by contact info
                 <select
-                  defaultValue={selectedTag?.id ?? ""}
-                  id="contact-tag-filter"
-                  name="tag"
+                  defaultValue={requestedInfoFilter}
+                  id="contact-info-filter"
+                  name="info"
                 >
-                  <option value="">All contacts</option>
-                  {tags.map((tag) => (
-                    <option key={tag.id} value={tag.id}>
-                      {tag.name}
+                  {CONTACT_INFO_FILTER_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
                     </option>
                   ))}
                 </select>
-                <button type="submit">Apply filter</button>
-              </div>
-            </form>
-          )}
+              </label>
+              <label htmlFor="contact-sort-order">
+                Sort contacts by
+                <select
+                  defaultValue={requestedSortOrder}
+                  id="contact-sort-order"
+                  name="sort"
+                >
+                  {CONTACT_SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="submit">Apply filter</button>
+            </div>
+          </form>
           <BulkAddressTagEditor contacts={taggableContacts} tags={tags} />
           {visibleContactCount === 0 ? (
             <div className="empty-contacts">
               {selectedTag ? (
                 <>
-                  <p>No contacts have the {selectedTag.name} tag.</p>
-                  <span>Choose All contacts to see your full circle.</span>
+                  <p>
+                    {normalizedName || requestedInfoFilter !== "all"
+                      ? `No contacts with the ${selectedTag.name} tag match the selected filters.`
+                      : `No contacts have the ${selectedTag.name} tag.`}
+                  </p>
+                  <span>Adjust or clear the filters to see more of your circle.</span>
                 </>
+              ) : normalizedName || requestedInfoFilter !== "all" ? (
+                <p>
+                  {normalizedName
+                    ? `No contacts match "${requestedName}" and the selected contact-info filter.`
+                    : requestedInfoFilter === "missing"
+                      ? "No contacts are missing an email address and phone number."
+                      : requestedInfoFilter === "email-only"
+                        ? "No contacts have only an email address."
+                        : requestedInfoFilter === "phone-only"
+                          ? "No contacts have only a phone number."
+                          : "No contacts have an email address or phone number."}
+                </p>
               ) : (
                 <>
                   <p>Your circle is ready to grow.</p>

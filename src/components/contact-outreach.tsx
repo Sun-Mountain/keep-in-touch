@@ -19,6 +19,12 @@ import {
   renderOutreachTemplate,
 } from "@/lib/contact-outreach.js";
 import {
+  CONTACT_SORT_OPTIONS,
+  isContactSortOrder,
+  sortContacts,
+  type ContactSortOrder,
+} from "@/lib/contact-grouping.js";
+import {
   saveOutreachDefaults,
   sendEmailOutreach,
   type OutreachSendState,
@@ -67,6 +73,7 @@ export function ContactOutreach({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [selectedTagId, setSelectedTagId] = useState("");
+  const [sortOrder, setSortOrder] = useState<ContactSortOrder>("first-asc");
   const [subject, setSubject] = useState(
     defaultOutreachSubject ?? DEFAULT_OUTREACH_SUBJECT,
   );
@@ -109,8 +116,11 @@ export function ContactOutreach({
     return () => window.clearTimeout(timeoutId);
   }, [hasEditedDefaults, message, startTransition, subject]);
 
-  const availableContacts = contacts.filter((contact) =>
-    channel === "email" ? Boolean(contact.email) : Boolean(contact.phone),
+  const availableContacts = sortContacts(
+    contacts.filter((contact) =>
+      channel === "email" ? Boolean(contact.email) : Boolean(contact.phone),
+    ),
+    sortOrder,
   );
   const normalizedSearch = search.trim().toLowerCase();
   const selectedTag = tags.find((tag) => tag.id === selectedTagId);
@@ -337,6 +347,24 @@ export function ContactOutreach({
               </select>
             </label>
           )}
+          <label>
+            Sort contacts by
+            <select
+              onChange={(event) => {
+                const nextSortOrder = event.currentTarget.value;
+                if (isContactSortOrder(nextSortOrder)) {
+                  setSortOrder(nextSortOrder);
+                }
+              }}
+              value={sortOrder}
+            >
+              {CONTACT_SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             onClick={() => {
               setSelectedIds(

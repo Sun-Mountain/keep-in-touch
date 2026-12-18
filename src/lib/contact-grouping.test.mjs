@@ -1,9 +1,74 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  CONTACT_INFO_FILTER_OPTIONS,
+  CONTACT_SORT_OPTIONS,
   groupContactsByAddress,
+  hasMissingContactInfo,
   hasMailingAddress,
+  matchesContactInfoFilter,
+  sortContacts,
 } from "./contact-grouping.js";
+
+test("filters contacts by missing email and phone information", () => {
+  const missingInfo = { email: null, phone: null };
+  const hasEmail = { email: "alex@example.test", phone: null };
+  const hasPhone = { email: null, phone: "+15551234567" };
+  const hasBoth = { email: "alex@example.test", phone: "+15551234567" };
+
+  assert.equal(hasMissingContactInfo(missingInfo), true);
+  assert.equal(hasMissingContactInfo(hasEmail), false);
+  assert.equal(hasMissingContactInfo(hasPhone), false);
+  assert.equal(matchesContactInfoFilter(missingInfo, "missing"), true);
+  assert.equal(matchesContactInfoFilter(hasEmail, "missing"), false);
+  assert.equal(matchesContactInfoFilter(hasEmail, "email-only"), true);
+  assert.equal(matchesContactInfoFilter(hasPhone, "email-only"), false);
+  assert.equal(matchesContactInfoFilter(hasBoth, "email-only"), false);
+  assert.equal(matchesContactInfoFilter(hasPhone, "phone-only"), true);
+  assert.equal(matchesContactInfoFilter(hasEmail, "phone-only"), false);
+  assert.equal(matchesContactInfoFilter(hasBoth, "phone-only"), false);
+  assert.equal(matchesContactInfoFilter(hasPhone, "available"), true);
+  assert.equal(matchesContactInfoFilter(missingInfo, "available"), false);
+  assert.equal(matchesContactInfoFilter(missingInfo, "all"), true);
+  assert.deepEqual(
+    CONTACT_INFO_FILTER_OPTIONS.map((option) => option.value),
+    ["all", "missing", "email-only", "phone-only", "available"],
+  );
+});
+
+test("sorts contacts by first and last names in either direction", () => {
+  const contacts = [
+    { id: "1", name: "Grace Hopper" },
+    { id: "2", name: "Ada Lovelace" },
+    { id: "3", name: "Alan Turing" },
+    { id: "4", name: "Zoe Lovelace" },
+  ];
+
+  assert.deepEqual(
+    sortContacts(contacts).map((contact) => contact.name),
+    ["Ada Lovelace", "Alan Turing", "Grace Hopper", "Zoe Lovelace"],
+  );
+  assert.deepEqual(
+    sortContacts(contacts, "first-desc").map((contact) => contact.name),
+    ["Zoe Lovelace", "Grace Hopper", "Alan Turing", "Ada Lovelace"],
+  );
+  assert.deepEqual(
+    sortContacts(contacts, "last-asc").map((contact) => contact.name),
+    ["Grace Hopper", "Ada Lovelace", "Zoe Lovelace", "Alan Turing"],
+  );
+  assert.deepEqual(
+    sortContacts(contacts, "last-desc").map((contact) => contact.name),
+    ["Alan Turing", "Zoe Lovelace", "Ada Lovelace", "Grace Hopper"],
+  );
+  assert.deepEqual(
+    CONTACT_SORT_OPTIONS.map((option) => option.value),
+    ["first-asc", "first-desc", "last-asc", "last-desc"],
+  );
+  assert.deepEqual(
+    contacts.map((contact) => contact.name),
+    ["Grace Hopper", "Ada Lovelace", "Alan Turing", "Zoe Lovelace"],
+  );
+});
 
 test("groups complete addresses after normalizing case and whitespace", () => {
   const contacts = [
