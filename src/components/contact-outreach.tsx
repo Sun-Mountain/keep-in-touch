@@ -13,6 +13,8 @@ import {
   MAX_OUTREACH_MESSAGE_LENGTH,
   MAX_OUTREACH_RECIPIENTS,
   MAX_OUTREACH_SUBJECT_LENGTH,
+  createSmsDraftHref,
+  groupOutreachRecipients,
   renderOutreachDraftMessage,
   renderOutreachTemplate,
 } from "@/lib/contact-outreach.js";
@@ -143,7 +145,8 @@ export function ContactOutreach({
   const selectedContacts = availableContacts.filter((contact) =>
     activeSelectedIds.includes(contact.id),
   );
-  const firstSelected = selectedContacts[0];
+  const selectedGroups = groupOutreachRecipients(selectedContacts, channel);
+  const firstSelectedGroup = selectedGroups[0];
   const activeProvider =
     delivery === "gmail" && gmailEmail && gmailOAuthConfigured
       ? "gmail"
@@ -182,17 +185,29 @@ export function ContactOutreach({
     setDismissedPartial(true);
   }
 
-  function getDraftHref(contact: OutreachContact) {
-    const body = renderOutreachDraftMessage(message, contact.name, contact);
-    if (channel === "email" && contact.email) {
+  function getDraftHref(group: (typeof selectedGroups)[number]) {
+    const body = renderOutreachDraftMessage(
+      message,
+      group.name,
+      group.address,
+    );
+    const recipients = group.recipients.map(encodeURIComponent).join(",");
+    if (channel === "email" && recipients) {
       const draftSubject = renderOutreachTemplate(
         subject,
-        contact.name.replace(/[\r\n]+/g, " "),
+        group.name,
       );
-      return `mailto:${encodeURIComponent(contact.email)}?subject=${encodeURIComponent(draftSubject)}&body=${encodeURIComponent(body)}`;
+      return `mailto:${recipients}?subject=${encodeURIComponent(draftSubject)}&body=${encodeURIComponent(body)}`;
     }
-    if (channel === "text" && contact.phone) {
-      return `sms:${encodeURIComponent(contact.phone)}?body=${encodeURIComponent(body)}`;
+    if (channel === "text" && recipients) {
+      const useAppleMessagesFormat =
+        typeof navigator !== "undefined" &&
+        /(Macintosh|Mac OS X|iPhone|iPad|iPod)/.test(navigator.userAgent);
+      return createSmsDraftHref(
+        group.recipients,
+        body,
+        useAppleMessagesFormat,
+      );
     }
     return "#";
   }
@@ -202,8 +217,8 @@ export function ContactOutreach({
       <p className="eyebrow">Stay in touch</p>
       <h2 id="contact-outreach-title">Check in with your contacts</h2>
       <p className="contact-outreach-intro">
-        Review each message before it is sent. Emails and texts are always
-        separate, personalized messages.
+        Review each message before it is sent. Selected contacts who share an
+        address are combined into one personalized email or text.
       </p>
 
       <div className="gmail-connection">
@@ -421,13 +436,13 @@ export function ContactOutreach({
         </span>
       </label>
 
-      {firstSelected && (
+      {firstSelectedGroup && (
         <div className="outreach-preview">
           {channel === "email" && (
             <strong>
               {renderOutreachTemplate(
                 subject,
-                firstSelected.name.replace(/[\r\n]+/g, " "),
+                firstSelectedGroup.name,
               )}
             </strong>
           )}
@@ -435,19 +450,19 @@ export function ContactOutreach({
             {activeProvider
               ? renderOutreachTemplate(
                   message,
-                  firstSelected.name,
-                  firstSelected,
+                  firstSelectedGroup.name,
+                  firstSelectedGroup.address,
                 )
               : renderOutreachDraftMessage(
                   message,
-                  firstSelected.name,
-                  firstSelected,
+                  firstSelectedGroup.name,
+                  firstSelectedGroup.address,
                 )}
           </p>
         </div>
       )}
 
-      {selectedContacts.length > 0 && channel === "email" && activeProvider ? (
+      {selectedGroups.length > 0 && channel === "email" && activeProvider ? (
         <div className="outreach-review">
           {!review ? (
             <button
@@ -455,20 +470,23 @@ export function ContactOutreach({
               onClick={() => setReview(true)}
               type="button"
             >
-              Review {selectedContacts.length} separate emails
+              Review {selectedGroups.length} email
+              {selectedGroups.length === 1 ? "" : "s"}
             </button>
           ) : (
             <>
               <h3>Review before sending</h3>
               <p>
-                These messages will be sent separately from {senderEmail} using{" "}
-                {activeProvider === "gmail" ? "Gmail" : "Proton SMTP"}. Only
-                press send if the recipients and preview are correct.
+                One email will be sent to each selected address group from{" "}
+                {senderEmail} using{" "}
+                {activeProvider === "gmail" ? "Gmail" : "Proton SMTP"}. Contacts
+                sharing an address will receive the same email. Only press send
+                if the recipients and preview are correct.
               </p>
               <ul>
-                {selectedContacts.map((contact) => (
-                  <li key={contact.id}>
-                    {contact.name} — {contact.email}
+                {selectedGroups.map((group) => (
+                  <li key={group.contacts[0].id}>
+                    {group.name} — {group.recipients.join(", ")}
                   </li>
                 ))}
               </ul>
@@ -484,7 +502,7 @@ export function ContactOutreach({
                 onSubmit={(event) => {
                   if (
                     !window.confirm(
-                      `Send ${selectedContacts.length} separate emails from ${senderEmail}?`,
+                      `Send ${selectedGroups.length} email${selectedGroups.length === 1 ? "" : "s"} to ${selectedContacts.length} selected contact${selectedContacts.length === 1 ? "" : "s"} from ${senderEmail}?`,
                     )
                   ) {
                     event.preventDefault();
@@ -511,7 +529,7 @@ export function ContactOutreach({
             </>
           )}
         </div>
-      ) : selectedContacts.length > 0 ? (
+      ) : selectedGroups.length > 0 ? (
         <div className="outreach-review">
           <button
             disabled={!message.trim()}
@@ -522,10 +540,10 @@ export function ContactOutreach({
           </button>
           {showDrafts && (
             <ul className="outreach-draft-list">
-              {selectedContacts.map((contact) => (
-                <li key={contact.id}>
-                  <a href={getDraftHref(contact)}>
-                    Open {channel === "email" ? "email" : "text"} draft for {contact.name}
+              {selectedGroups.map((group) => (
+                <li key={group.contacts[0].id}>
+                  <a href={getDraftHref(group)}>
+                    Open {channel === "email" ? "email" : "text"} draft for {group.name}
                   </a>
                 </li>
               ))}
@@ -539,7 +557,7 @@ export function ContactOutreach({
       )}
       {sendState.status === "sent" && (
         <p className="outreach-status" role="status">
-          Sent {sendState.count} separate {sendState.count === 1 ? "email" : "emails"}.
+          Sent {sendState.count} {sendState.count === 1 ? "email" : "emails"}.
         </p>
       )}
       {sendState.status === "partial" && (

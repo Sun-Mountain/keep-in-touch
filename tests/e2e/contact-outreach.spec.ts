@@ -19,7 +19,7 @@ test.afterEach(async () => {
   }
 });
 
-test("prepares individual personal email and text drafts for selected contacts", async ({
+test("prepares personal email and text drafts and combines shared-address contacts", async ({
   page,
 }) => {
   testEmail = `outreach-${randomUUID()}@example.test`;
@@ -128,9 +128,9 @@ Thanks!`;
   );
   await page.getByRole("radio", { name: "Send through Proton Mail SMTP" }).check();
   await page.getByRole("checkbox", { name: "Select Jamie Taylor" }).check();
-  await page.getByRole("button", { name: "Review 1 separate emails" }).click();
+  await page.getByRole("button", { name: "Review 1 email" }).click();
   await expect(
-    page.getByText(/These messages will be sent separately from sender@example\.test using Proton SMTP/),
+    page.getByText(/One email will be sent to each selected address group from sender@example\.test using Proton SMTP/),
   ).toBeVisible();
   await page.getByRole("button", { name: "Edit selection or message" }).click();
   await page.getByRole("radio", { name: "Open drafts in my email app" }).check();
@@ -152,6 +152,80 @@ Thanks!`;
     "123 Test Street\nTestville, Test State, 12345",
   );
   expect(textDraftBody).not.toContain("Is this address still correct?");
+
+  await page.goto("/dashboard");
+  const addSharedContactSummary = page
+    .locator("details.add-contact-panel")
+    .filter({ hasText: "A new connection" })
+    .locator("summary");
+  const isSharedContactPanelOpen = await addSharedContactSummary.evaluate((summary) =>
+    summary.parentElement?.hasAttribute("open"),
+  );
+  if (!isSharedContactPanelOpen) await addSharedContactSummary.click();
+  await page.getByLabel("Name", { exact: true }).fill("Alex Taylor");
+  await page.getByRole("textbox", { name: "Email", exact: true }).fill(
+    "alex@example.test",
+  );
+  await page.getByLabel("Phone number").fill("+15559876543");
+  await page.getByLabel("Street address").fill("123 Test Street");
+  await page.getByLabel("City").fill("Testville");
+  await page.getByLabel("State / province / region").fill("Test State");
+  await page.getByLabel("Postal code").fill("12345");
+  await page.getByRole("button", { name: "Add to your circle" }).click();
+  await expect(page.getByRole("heading", { name: "Alex Taylor" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Email and text" }).click();
+  await page.getByRole("checkbox", { name: "Select Jamie Taylor" }).check();
+  await page.getByRole("checkbox", { name: "Select Alex Taylor" }).check();
+  await page.getByRole("button", { name: "Prepare email drafts" }).click();
+  await expect(page.locator(".outreach-draft-list > li")).toHaveCount(1);
+  const sharedEmailDraft = page.getByRole("link", {
+    name: "Open email draft for Alex Taylor and Jamie Taylor",
+  });
+  const sharedEmailHref = await sharedEmailDraft.getAttribute("href");
+  expect(
+    decodeURIComponent((sharedEmailHref ?? "").slice("mailto:".length).split("?")[0]),
+  ).toBe("alex@example.test,jamie@example.test");
+  const sharedEmailBody = new URLSearchParams(
+    (sharedEmailHref ?? "").split("?")[1],
+  ).get("body");
+  expect(sharedEmailBody).toContain("Hi Alex Taylor and Jamie Taylor,");
+
+  await page.getByRole("radio", { name: "Send through Proton Mail SMTP" }).check();
+  await page.getByRole("button", { name: "Review 1 email" }).click();
+  await expect(
+    page.getByText(
+      "Alex Taylor and Jamie Taylor — alex@example.test, jamie@example.test",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.locator('.outreach-review form input[name="contactId"]'),
+  ).toHaveCount(2);
+  await page.getByRole("button", { name: "Edit selection or message" }).click();
+  await page.getByRole("radio", { name: "Open drafts in my email app" }).check();
+
+  await page.getByRole("radio", { name: "Text" }).check();
+  await page.getByRole("checkbox", { name: "Select Jamie Taylor" }).check();
+  await page.getByRole("checkbox", { name: "Select Alex Taylor" }).check();
+  await page.getByRole("button", { name: "Prepare text drafts" }).click();
+  await expect(page.locator(".outreach-draft-list > li")).toHaveCount(1);
+  const sharedTextHref = await page
+    .getByRole("link", {
+      name: "Open text draft for Alex Taylor and Jamie Taylor",
+    })
+    .getAttribute("href");
+  const isAppleMessagesPlatform = await page.evaluate(() =>
+    /(Macintosh|Mac OS X|iPhone|iPad|iPod)/.test(navigator.userAgent),
+  );
+  expect(sharedTextHref).toMatch(
+    isAppleMessagesPlatform
+      ? /^sms:\/\/open\?addresses=\+15559876543,\+15551234567&body=/
+      : /^sms:\+15559876543,\+15551234567\?body=/,
+  );
+  const sharedTextBody = new URLSearchParams(
+    (sharedTextHref ?? "").split("?")[1],
+  ).get("body");
+  expect(sharedTextBody).toContain("Hi Alex Taylor and Jamie Taylor,");
 
   await page.goto("/dashboard");
   const addContactSummary = page
@@ -190,9 +264,12 @@ Thanks!`;
 
   await page.goto("/dashboard/outreach");
   await page.getByLabel("Filter by tag").selectOption({ label: "Draft group" });
-  await expect(page.locator(".outreach-contact-list > li")).toHaveCount(1);
+  await expect(page.locator(".outreach-contact-list > li")).toHaveCount(2);
   await expect(
     page.getByRole("checkbox", { name: "Select Jamie Taylor" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "Select Alex Taylor" }),
   ).toBeVisible();
   await expect(
     page.getByRole("checkbox", { name: "Select Unfiltered Contact" }),

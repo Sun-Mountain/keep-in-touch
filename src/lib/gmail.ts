@@ -178,7 +178,7 @@ export async function refreshGmailAccessToken(
 
 export async function sendGmailMessage(
   accessToken: string,
-  to: string,
+  to: string | string[],
   subject: string,
   body: string,
 ) {
