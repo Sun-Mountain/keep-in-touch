@@ -1,6 +1,8 @@
 export const MAX_OUTREACH_RECIPIENTS = 25;
 
 export const DEFAULT_OUTREACH_SUBJECT = "Are your contact details up to date?";
+export const MAX_OUTREACH_SUBJECT_LENGTH = 200;
+export const MAX_OUTREACH_MESSAGE_LENGTH = 5_000;
 
 export const DEFAULT_OUTREACH_MESSAGE = `Hi {{name}},
 

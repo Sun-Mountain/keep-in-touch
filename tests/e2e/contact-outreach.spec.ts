@@ -87,6 +87,12 @@ test("prepares individual personal email and text drafts for selected contacts",
   expect(customEmailBody).toBe(
     "Hi Jamie Taylor,\n\nPlease check:\n123 Test Street\nTestville, Test State, 12345\n\nThanks!",
   );
+  await page.getByLabel("Subject").fill("Checking in with {{name}}");
+  await expect(page.getByRole("status")).toHaveText("Personal defaults saved.");
+  const savedEmailHref = await emailDraft.getAttribute("href");
+  expect(
+    new URLSearchParams((savedEmailHref ?? "").split("?")[1]).get("subject"),
+  ).toBe("Checking in with Jamie Taylor");
 
   const client = new Client({
     connectionString: process.env.PLAYWRIGHT_DATABASE_URL,
@@ -111,6 +117,12 @@ test("prepares individual personal email and text drafts for selected contacts",
   await expect(
     page.getByRole("radio", { name: "Send through Proton Mail SMTP" }),
   ).toBeVisible();
+  await expect(page.locator(".outreach-field input")).toHaveValue(
+    "Checking in with {{name}}",
+  );
+  await expect(page.locator(".outreach-field textarea")).toHaveValue(
+    "Hi {{name}},\n\nPlease check:\n{{address}}\n\nThanks!",
+  );
   await page.getByRole("radio", { name: "Send through Proton Mail SMTP" }).check();
   await page.getByRole("checkbox", { name: "Select Jamie Taylor" }).check();
   await page.getByRole("button", { name: "Review 1 separate emails" }).click();
@@ -134,6 +146,7 @@ test("prepares individual personal email and text drafts for selected contacts",
     (textDraftHref ?? "").split("?")[1],
   ).get("body");
   expect(textDraftBody).toContain(
-    "Is this address still correct?\n123 Test Street\nTestville, Test State, 12345",
+    "123 Test Street\nTestville, Test State, 12345",
   );
+  expect(textDraftBody).not.toContain("Is this address still correct?");
 });

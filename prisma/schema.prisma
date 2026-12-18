@@ -8,21 +8,23 @@ generator client {
 }
 
 model User {
-  id               String            @id
-  name             String
-  email            String            @unique
-  emailVerified    Boolean           @default(false)
-  image            String?
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
-  sessions         Session[]
-  accounts         Account[]
-  contacts         Contact[]
-  gmailConnection  GmailConnection?
-  protonConnection ProtonConnection?
-  mailingLists     MailingList[]
-  tags             Tag[]
-  addressTags      AddressTag[]
+  id                     String            @id
+  name                   String
+  email                  String            @unique
+  emailVerified          Boolean           @default(false)
+  image                  String?
+  defaultOutreachSubject String?           @db.Text
+  defaultOutreachMessage String?           @db.Text
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+  sessions               Session[]
+  accounts               Account[]
+  contacts               Contact[]
+  gmailConnection        GmailConnection?
+  protonConnection       ProtonConnection?
+  mailingLists           MailingList[]
+  tags                   Tag[]
+  addressTags            AddressTag[]
 }
 
 model GmailConnection {

@@ -9,10 +9,22 @@ export default async function OutreachPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/");
 
-  const [storedContacts, gmailConnection, protonConnection] = await Promise.all([
+  const [
+    storedContacts,
+    userOutreachDefaults,
+    gmailConnection,
+    protonConnection,
+  ] = await Promise.all([
     db.contact.findMany({
       where: { userId: session.user.id },
       orderBy: { updatedAt: "desc" },
+    }),
+    db.user.findUnique({
+      where: { id: session.user.id },
+      select: {
+        defaultOutreachSubject: true,
+        defaultOutreachMessage: true,
+      },
     }),
     db.gmailConnection.findUnique({
       where: { userId: session.user.id },
@@ -62,6 +74,12 @@ export default async function OutreachPage() {
           addressPostalCode,
           addressCountry,
         }))}
+        defaultOutreachSubject={
+          userOutreachDefaults?.defaultOutreachSubject ?? null
+        }
+        defaultOutreachMessage={
+          userOutreachDefaults?.defaultOutreachMessage ?? null
+        }
         gmailEmail={gmailConnection?.email ?? null}
         protonEmail={protonConnection?.email ?? null}
         gmailOAuthConfigured={Boolean(

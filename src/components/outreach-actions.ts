@@ -8,7 +8,9 @@ import {
   decryptContactDetails,
 } from "@/lib/contact-crypto";
 import {
+  MAX_OUTREACH_MESSAGE_LENGTH,
   MAX_OUTREACH_RECIPIENTS,
+  MAX_OUTREACH_SUBJECT_LENGTH,
   renderOutreachTemplate,
 } from "@/lib/contact-outreach.js";
 import { auth } from "@/lib/auth";
@@ -121,6 +123,32 @@ export async function disconnectGmail() {
   revalidatePath("/dashboard");
 }
 
+export async function saveOutreachDefaults(subject: string, message: string) {
+  const userId = await getUserId();
+  if (
+    typeof subject !== "string" ||
+    subject.length > MAX_OUTREACH_SUBJECT_LENGTH ||
+    /[\r\n]/.test(subject)
+  ) {
+    throw new Error("Enter a subject of up to 200 characters on one line.");
+  }
+  if (
+    typeof message !== "string" ||
+    message.length > MAX_OUTREACH_MESSAGE_LENGTH
+  ) {
+    throw new Error("Enter a message of up to 5,000 characters.");
+  }
+
+  await db.user.update({
+    where: { id: userId },
+    data: {
+      defaultOutreachSubject: subject,
+      defaultOutreachMessage: message,
+    },
+  });
+  revalidatePath("/dashboard/outreach");
+}
+
 export async function sendEmailOutreach(
   previousState: OutreachSendState,
   formData: FormData,
@@ -164,12 +192,12 @@ export async function sendEmailOutreach(
   const messageTemplate = getText(formData, "message");
   if (
     !subjectTemplate ||
-    subjectTemplate.length > 200 ||
+    subjectTemplate.length > MAX_OUTREACH_SUBJECT_LENGTH ||
     /[\r\n]/.test(subjectTemplate)
   ) {
     return errorState("Enter a subject of up to 200 characters on one line.");
   }
-  if (!messageTemplate || messageTemplate.length > 5_000) {
+  if (!messageTemplate || messageTemplate.length > MAX_OUTREACH_MESSAGE_LENGTH) {
     return errorState("Enter a message of up to 5,000 characters.");
   }
 
