@@ -39,11 +39,28 @@ export default async function OutreachPage() {
       </header>
 
       <ContactOutreach
-        contacts={contacts.map(({ id, name, email, phone }) => ({
+        contacts={contacts.map(({
           id,
           name,
           email,
           phone,
+          addressLine1,
+          addressLine2,
+          addressCity,
+          addressRegion,
+          addressPostalCode,
+          addressCountry,
+        }) => ({
+          id,
+          name,
+          email,
+          phone,
+          addressLine1,
+          addressLine2,
+          addressCity,
+          addressRegion,
+          addressPostalCode,
+          addressCountry,
         }))}
         gmailEmail={gmailConnection?.email ?? null}
         protonEmail={protonConnection?.email ?? null}

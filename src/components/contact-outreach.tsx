@@ -5,6 +5,7 @@ import {
   DEFAULT_OUTREACH_MESSAGE,
   DEFAULT_OUTREACH_SUBJECT,
   MAX_OUTREACH_RECIPIENTS,
+  renderOutreachDraftMessage,
   renderOutreachTemplate,
 } from "@/lib/contact-outreach.js";
 import {
@@ -17,6 +18,12 @@ type OutreachContact = {
   name: string;
   email: string | null;
   phone: string | null;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  addressCity: string | null;
+  addressRegion: string | null;
+  addressPostalCode: string | null;
+  addressCountry: string | null;
 };
 
 type Channel = "email" | "text";
@@ -112,7 +119,7 @@ export function ContactOutreach({
   }
 
   function getDraftHref(contact: OutreachContact) {
-    const body = renderOutreachTemplate(message, contact.name);
+    const body = renderOutreachDraftMessage(message, contact.name, contact);
     if (channel === "email" && contact.email) {
       const draftSubject = renderOutreachTemplate(
         subject,
@@ -310,8 +317,31 @@ export function ContactOutreach({
           rows={5}
           value={message}
         />
-        <span>Use {"{{name}}"} to personalize each message.</span>
+        <span>
+          Use {"{{name}}"} to personalize each message. The address confirmation
+          is added after a blank line.
+        </span>
       </label>
+
+      {firstSelected && (
+        <div className="outreach-preview">
+          {channel === "email" && (
+            <strong>
+              {renderOutreachTemplate(
+                subject,
+                firstSelected.name.replace(/[\r\n]+/g, " "),
+              )}
+            </strong>
+          )}
+          <p>
+            {renderOutreachDraftMessage(
+              message,
+              firstSelected.name,
+              firstSelected,
+            )}
+          </p>
+        </div>
+      )}
 
       {selectedContacts.length > 0 && channel === "email" && activeProvider ? (
         <div className="outreach-review">
@@ -338,17 +368,6 @@ export function ContactOutreach({
                   </li>
                 ))}
               </ul>
-              {firstSelected && (
-                <div className="outreach-preview">
-                  <strong>
-                    {renderOutreachTemplate(
-                      subject,
-                      firstSelected.name.replace(/[\r\n]+/g, " "),
-                    )}
-                  </strong>
-                  <p>{renderOutreachTemplate(message, firstSelected.name)}</p>
-                </div>
-              )}
               <button
                 className="outreach-secondary-button"
                 onClick={() => setReview(false)}

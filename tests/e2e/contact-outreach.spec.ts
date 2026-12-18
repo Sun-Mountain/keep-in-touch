@@ -59,6 +59,10 @@ test("prepares individual personal email and text drafts for selected contacts",
   await expect(page).toHaveURL(/\/dashboard\/outreach$/);
 
   await page.getByRole("checkbox", { name: "Select Jamie Taylor" }).check();
+  const previewBody = await page.locator(".outreach-preview p").textContent();
+  expect(previewBody).toContain(
+    "\n\nIs this address still correct?\n123 Test Street\nTestville, Test State, 12345",
+  );
   await page.getByRole("button", { name: "Prepare email drafts" }).click();
   const emailDraft = page.getByRole("link", {
     name: "Open email draft for Jamie Taylor",
@@ -70,6 +74,9 @@ test("prepares individual personal email and text drafts for selected contacts",
     (emailHref ?? "").split("?")[1],
   ).get("body");
   expect(emailDraftBody).toContain("Hi Jamie Taylor");
+  expect(emailDraftBody).toContain(
+    "Is this address still correct?\n123 Test Street\nTestville, Test State, 12345",
+  );
 
   const client = new Client({
     connectionString: process.env.PLAYWRIGHT_DATABASE_URL,
@@ -110,4 +117,13 @@ test("prepares individual personal email and text drafts for selected contacts",
   await expect(
     page.getByRole("link", { name: "Open text draft for Jamie Taylor" }),
   ).toHaveAttribute("href", /^sms:/);
+  const textDraftHref = await page
+    .getByRole("link", { name: "Open text draft for Jamie Taylor" })
+    .getAttribute("href");
+  const textDraftBody = new URLSearchParams(
+    (textDraftHref ?? "").split("?")[1],
+  ).get("body");
+  expect(textDraftBody).toContain(
+    "Is this address still correct?\n123 Test Street\nTestville, Test State, 12345",
+  );
 });
