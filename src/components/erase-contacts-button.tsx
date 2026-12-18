@@ -1,6 +1,6 @@
 "use client";
 
-import { eraseContacts } from "@/app/dashboard/actions";
+import { eraseContacts } from "@/lib/actions";
 
 export function EraseContactsButton() {
   return (

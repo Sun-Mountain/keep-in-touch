@@ -59,16 +59,43 @@ test("prepares individual personal email and text drafts for selected contacts",
   await expect(page).toHaveURL(/\/dashboard\/outreach$/);
 
   await page.getByRole("checkbox", { name: "Select Jamie Taylor" }).check();
+  const previewBody = await page.locator(".outreach-preview p").textContent();
+  const expectedDefaultBody = `Hi Jamie Taylor,
+
+I'm checking whether I have your current contact information. Is what I have for you still up to date? Let me know if anything has changed.
+
+123 Test Street
+Testville, Test State, 12345
+
+Thanks!`;
+  expect(previewBody).toBe(expectedDefaultBody);
   await page.getByRole("button", { name: "Prepare email drafts" }).click();
   const emailDraft = page.getByRole("link", {
     name: "Open email draft for Jamie Taylor",
   });
   await expect(emailDraft).toHaveAttribute("href", /^mailto:/);
   const emailHref = await emailDraft.getAttribute("href");
+  expect(emailHref).not.toContain("+");
   const emailDraftBody = new URLSearchParams(
     (emailHref ?? "").split("?")[1],
   ).get("body");
-  expect(emailDraftBody).toContain("Hi Jamie Taylor");
+  expect(emailDraftBody).toBe(expectedDefaultBody);
+  await page.locator(".outreach-field textarea").fill(
+    "Hi {{name}},\n\nPlease check:\n{{address}}\n\nThanks!",
+  );
+  const customEmailHref = await emailDraft.getAttribute("href");
+  const customEmailBody = new URLSearchParams(
+    (customEmailHref ?? "").split("?")[1],
+  ).get("body");
+  expect(customEmailBody).toBe(
+    "Hi Jamie Taylor,\n\nPlease check:\n123 Test Street\nTestville, Test State, 12345\n\nThanks!",
+  );
+  await page.getByLabel("Subject").fill("Checking in with {{name}}");
+  await expect(page.getByRole("status")).toHaveText("Personal defaults saved.");
+  const savedEmailHref = await emailDraft.getAttribute("href");
+  expect(
+    new URLSearchParams((savedEmailHref ?? "").split("?")[1]).get("subject"),
+  ).toBe("Checking in with Jamie Taylor");
 
   const client = new Client({
     connectionString: process.env.PLAYWRIGHT_DATABASE_URL,
@@ -93,6 +120,12 @@ test("prepares individual personal email and text drafts for selected contacts",
   await expect(
     page.getByRole("radio", { name: "Send through Proton Mail SMTP" }),
   ).toBeVisible();
+  await expect(page.locator(".outreach-field input")).toHaveValue(
+    "Checking in with {{name}}",
+  );
+  await expect(page.locator(".outreach-field textarea")).toHaveValue(
+    "Hi {{name}},\n\nPlease check:\n{{address}}\n\nThanks!",
+  );
   await page.getByRole("radio", { name: "Send through Proton Mail SMTP" }).check();
   await page.getByRole("checkbox", { name: "Select Jamie Taylor" }).check();
   await page.getByRole("button", { name: "Review 1 separate emails" }).click();
@@ -109,4 +142,14 @@ test("prepares individual personal email and text drafts for selected contacts",
   await expect(
     page.getByRole("link", { name: "Open text draft for Jamie Taylor" }),
   ).toHaveAttribute("href", /^sms:/);
+  const textDraftHref = await page
+    .getByRole("link", { name: "Open text draft for Jamie Taylor" })
+    .getAttribute("href");
+  const textDraftBody = new URLSearchParams(
+    (textDraftHref ?? "").split("?")[1],
+  ).get("body");
+  expect(textDraftBody).toContain(
+    "123 Test Street\nTestville, Test State, 12345",
+  );
+  expect(textDraftBody).not.toContain("Is this address still correct?");
 });

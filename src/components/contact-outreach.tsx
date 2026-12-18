@@ -1,13 +1,23 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import {
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import {
   DEFAULT_OUTREACH_MESSAGE,
   DEFAULT_OUTREACH_SUBJECT,
+  MAX_OUTREACH_MESSAGE_LENGTH,
   MAX_OUTREACH_RECIPIENTS,
+  MAX_OUTREACH_SUBJECT_LENGTH,
+  renderOutreachDraftMessage,
   renderOutreachTemplate,
 } from "@/lib/contact-outreach.js";
 import {
+  saveOutreachDefaults,
   sendEmailOutreach,
   type OutreachSendState,
 } from "./outreach-actions";
@@ -17,6 +27,12 @@ type OutreachContact = {
   name: string;
   email: string | null;
   phone: string | null;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  addressCity: string | null;
+  addressRegion: string | null;
+  addressPostalCode: string | null;
+  addressCountry: string | null;
 };
 
 type Channel = "email" | "text";
@@ -27,11 +43,15 @@ const MAX_VISIBLE_CONTACTS = 100;
 
 export function ContactOutreach({
   contacts,
+  defaultOutreachSubject,
+  defaultOutreachMessage,
   gmailEmail,
   protonEmail,
   gmailOAuthConfigured,
 }: {
   contacts: OutreachContact[];
+  defaultOutreachSubject: string | null;
+  defaultOutreachMessage: string | null;
   gmailEmail: string | null;
   protonEmail: string | null;
   gmailOAuthConfigured: boolean;
@@ -40,8 +60,18 @@ export function ContactOutreach({
   const [delivery, setDelivery] = useState<Delivery>("draft");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
-  const [subject, setSubject] = useState(DEFAULT_OUTREACH_SUBJECT);
-  const [message, setMessage] = useState(DEFAULT_OUTREACH_MESSAGE);
+  const [subject, setSubject] = useState(
+    defaultOutreachSubject ?? DEFAULT_OUTREACH_SUBJECT,
+  );
+  const [message, setMessage] = useState(
+    defaultOutreachMessage ?? DEFAULT_OUTREACH_MESSAGE,
+  );
+  const [hasEditedDefaults, setHasEditedDefaults] = useState(false);
+  const [defaultsSaveStatus, setDefaultsSaveStatus] = useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
+  const saveVersion = useRef(0);
+  const [, startTransition] = useTransition();
   const [showDrafts, setShowDrafts] = useState(false);
   const [review, setReview] = useState(false);
   const [dismissedPartial, setDismissedPartial] = useState(false);
@@ -49,6 +79,28 @@ export function ContactOutreach({
     sendEmailOutreach,
     initialSendState,
   );
+
+  useEffect(() => {
+    if (!hasEditedDefaults) return;
+
+    const requestVersion = ++saveVersion.current;
+    const timeoutId = window.setTimeout(() => {
+      startTransition(async () => {
+        try {
+          await saveOutreachDefaults(subject, message);
+          if (saveVersion.current !== requestVersion) return;
+          setDefaultsSaveStatus("saved");
+          setHasEditedDefaults(false);
+        } catch (error) {
+          if (saveVersion.current !== requestVersion) return;
+          console.error("Could not save personal outreach defaults.", error);
+          setDefaultsSaveStatus("error");
+        }
+      });
+    }, 600);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [hasEditedDefaults, message, startTransition, subject]);
 
   const availableContacts = contacts.filter((contact) =>
     channel === "email" ? Boolean(contact.email) : Boolean(contact.phone),
@@ -112,16 +164,13 @@ export function ContactOutreach({
   }
 
   function getDraftHref(contact: OutreachContact) {
-    const body = renderOutreachTemplate(message, contact.name);
+    const body = renderOutreachDraftMessage(message, contact.name, contact);
     if (channel === "email" && contact.email) {
-      const params = new URLSearchParams({
-        subject: renderOutreachTemplate(
-          subject,
-          contact.name.replace(/[\r\n]+/g, " "),
-        ),
-        body,
-      });
-      return `mailto:${encodeURIComponent(contact.email)}?${params}`;
+      const draftSubject = renderOutreachTemplate(
+        subject,
+        contact.name.replace(/[\r\n]+/g, " "),
+      );
+      return `mailto:${encodeURIComponent(contact.email)}?subject=${encodeURIComponent(draftSubject)}&body=${encodeURIComponent(body)}`;
     }
     if (channel === "text" && contact.phone) {
       return `sms:${encodeURIComponent(contact.phone)}?body=${encodeURIComponent(body)}`;
@@ -296,8 +345,12 @@ export function ContactOutreach({
         <label className="outreach-field">
           Subject
           <input
-            maxLength={200}
-            onChange={(event) => setSubject(event.currentTarget.value)}
+            maxLength={MAX_OUTREACH_SUBJECT_LENGTH}
+            onChange={(event) => {
+              setSubject(event.currentTarget.value);
+              setHasEditedDefaults(true);
+              setDefaultsSaveStatus("saving");
+            }}
             required
             value={subject}
           />
@@ -307,14 +360,59 @@ export function ContactOutreach({
       <label className="outreach-field">
         Message
         <textarea
-          maxLength={5_000}
-          onChange={(event) => setMessage(event.currentTarget.value)}
+          maxLength={MAX_OUTREACH_MESSAGE_LENGTH}
+          onChange={(event) => {
+            setMessage(event.currentTarget.value);
+            setHasEditedDefaults(true);
+            setDefaultsSaveStatus("saving");
+          }}
           required
-          rows={5}
+          rows={7}
           value={message}
         />
-        <span>Use {"{{name}}"} to personalize each message.</span>
+        {defaultsSaveStatus === "saving" && (
+          <span role="status">Saving personal defaults...</span>
+        )}
+        {defaultsSaveStatus === "saved" && (
+          <span role="status">Personal defaults saved.</span>
+        )}
+        {defaultsSaveStatus === "error" && (
+          <span role="alert">
+            Could not save personal defaults. Please try again.
+          </span>
+        )}
+        <span>
+          Use {"{{name}}"} to personalize each message and {"{{address}}"} to
+          place the formatted address. Drafts append an address confirmation
+          after a blank line when omitted.
+        </span>
       </label>
+
+      {firstSelected && (
+        <div className="outreach-preview">
+          {channel === "email" && (
+            <strong>
+              {renderOutreachTemplate(
+                subject,
+                firstSelected.name.replace(/[\r\n]+/g, " "),
+              )}
+            </strong>
+          )}
+          <p>
+            {activeProvider
+              ? renderOutreachTemplate(
+                  message,
+                  firstSelected.name,
+                  firstSelected,
+                )
+              : renderOutreachDraftMessage(
+                  message,
+                  firstSelected.name,
+                  firstSelected,
+                )}
+          </p>
+        </div>
+      )}
 
       {selectedContacts.length > 0 && channel === "email" && activeProvider ? (
         <div className="outreach-review">
@@ -341,17 +439,6 @@ export function ContactOutreach({
                   </li>
                 ))}
               </ul>
-              {firstSelected && (
-                <div className="outreach-preview">
-                  <strong>
-                    {renderOutreachTemplate(
-                      subject,
-                      firstSelected.name.replace(/[\r\n]+/g, " "),
-                    )}
-                  </strong>
-                  <p>{renderOutreachTemplate(message, firstSelected.name)}</p>
-                </div>
-              )}
               <button
                 className="outreach-secondary-button"
                 onClick={() => setReview(false)}

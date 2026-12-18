@@ -8,12 +8,14 @@ import type { Contact } from "@/generated/prisma/client";
 import {
   decryptContactDetails,
   encryptedContactStorageData,
+  createAddressFingerprint,
   type ContactDetails,
 } from "@/lib/contact-crypto";
 import {
   hasSameContactInformation,
   normalizeContactName,
 } from "@/lib/contact-duplicates.js";
+import { groupContactsByAddress } from "@/lib/contact-grouping.js";
 import {
   type ContactImportUpdate,
   type ContactInputValues,
@@ -32,6 +34,7 @@ type ContactCreateData = ContactDetails & { userId: string };
 type ValidContact = ContactCreateData & { rowNumber: number };
 const MAX_CONTACT_UPDATE_CONFIRMATIONS = 20;
 const MAX_CONTACT_MATCH_CANDIDATES = 20;
+const MAX_TAG_NAME_LENGTH = 50;
 
 export type AddContactState =
   | { status: "idle" }
@@ -59,6 +62,126 @@ async function getUserId() {
 function getText(formData: FormData, name: string) {
   const value = formData.get(name);
   return typeof value === "string" ? value.trim() : "";
+}
+
+function normalizeTagName(name: string) {
+  return name.normalize("NFKC").replace(/\s+/g, " ").toLowerCase();
+}
+
+async function getOwnedAddressFingerprint(userId: string, contactId: string) {
+  const contact = await db.contact.findFirst({
+    where: { id: contactId, userId },
+  });
+  if (!contact) throw new Error("That contact could not be found.");
+
+  const addressKey = groupContactsByAddress([decryptContactDetails(contact)])[0]?.key;
+  if (!addressKey) throw new Error("That contact does not have a complete address.");
+  return createAddressFingerprint(addressKey);
+}
+
+export async function createContactTag(formData: FormData) {
+  const userId = await getUserId();
+  const name = getText(formData, "name").normalize("NFKC").replace(/\s+/g, " ");
+  if (!name || name.length > MAX_TAG_NAME_LENGTH) {
+    throw new Error(`A tag name is required and must be ${MAX_TAG_NAME_LENGTH} characters or fewer.`);
+  }
+
+  const normalizedName = normalizeTagName(name);
+  await db.tag.upsert({
+    where: { userId_normalizedName: { userId, normalizedName } },
+    create: { userId, name, normalizedName },
+    update: {},
+  });
+  revalidatePath("/dashboard");
+}
+
+export async function deleteContactTag(formData: FormData) {
+  const userId = await getUserId();
+  const tagId = getText(formData, "tagId");
+  if (!tagId) throw new Error("A tag ID is required.");
+
+  const result = await db.tag.deleteMany({ where: { id: tagId, userId } });
+  if (result.count === 0) throw new Error("That tag could not be found.");
+  revalidatePath("/dashboard");
+}
+
+export async function addAddressTag(formData: FormData) {
+  const userId = await getUserId();
+  const contactId = getText(formData, "contactId");
+  const tagId = getText(formData, "tagId");
+  if (!contactId || !tagId) {
+    throw new Error("A contact and tag are required.");
+  }
+
+  const [addressFingerprint, tag] = await Promise.all([
+    getOwnedAddressFingerprint(userId, contactId),
+    db.tag.findFirst({ where: { id: tagId, userId }, select: { id: true } }),
+  ]);
+  if (!tag) throw new Error("That tag could not be found.");
+
+  await db.addressTag.upsert({
+    where: {
+      userId_addressFingerprint_tagId: { userId, addressFingerprint, tagId },
+    },
+    create: { userId, addressFingerprint, tagId },
+    update: {},
+  });
+  revalidatePath("/dashboard");
+}
+
+export async function createAndAddAddressTag(formData: FormData) {
+  const userId = await getUserId();
+  const contactId = getText(formData, "contactId");
+  const name = getText(formData, "tagName").normalize("NFKC").replace(/\s+/g, " ");
+  if (!contactId) throw new Error("A contact ID is required.");
+  if (!name || name.length > MAX_TAG_NAME_LENGTH) {
+    throw new Error(`A tag name is required and must be ${MAX_TAG_NAME_LENGTH} characters or fewer.`);
+  }
+
+  const addressFingerprint = await getOwnedAddressFingerprint(userId, contactId);
+  const normalizedName = normalizeTagName(name);
+  await db.$transaction(async (transaction) => {
+    const tag = await transaction.tag.upsert({
+      where: { userId_normalizedName: { userId, normalizedName } },
+      create: { userId, name, normalizedName },
+      update: {},
+      select: { id: true },
+    });
+    await transaction.addressTag.upsert({
+      where: {
+        userId_addressFingerprint_tagId: {
+          userId,
+          addressFingerprint,
+          tagId: tag.id,
+        },
+      },
+      create: { userId, addressFingerprint, tagId: tag.id },
+      update: {},
+    });
+  });
+  revalidatePath("/dashboard");
+}
+
+export async function removeAddressTag(formData: FormData) {
+  const userId = await getUserId();
+  const contactId = getText(formData, "contactId");
+  const tagId = getText(formData, "tagId");
+  if (!contactId || !tagId) {
+    throw new Error("A contact and tag are required.");
+  }
+
+  const tag = await db.tag.findFirst({ where: { id: tagId, userId }, select: { id: true } });
+  if (!tag) throw new Error("That tag could not be found.");
+
+  const addressFingerprint = await getOwnedAddressFingerprint(userId, contactId);
+  await db.addressTag.deleteMany({
+    where: {
+      userId,
+      addressFingerprint,
+      tagId,
+    },
+  });
+  revalidatePath("/dashboard");
 }
 
 function mailingAddressChanged(before: ContactDetails, after: ContactDetails) {
@@ -134,6 +257,7 @@ function parseContactForm(
       addressRegion: values.addressRegion,
       addressPostalCode: values.addressPostalCode,
       addressCountry: values.addressCountry || null,
+      addressLabelName: null,
       company: values.company || null,
       notes: values.notes || null,
       lastContact: null,
@@ -284,15 +408,17 @@ export async function confirmContactUpdate(
   }
 
   const addressChanged = mailingAddressChanged(existingDetails, parsed.details);
+  const updatedDetails: ContactDetails = {
+    ...parsed.details,
+    lastContact: existingDetails.lastContact,
+    addressLabelName: addressChanged
+      ? null
+      : existingDetails.addressLabelName,
+  };
   const result = await db.$transaction(async (transaction) => {
     const updated = await transaction.contact.updateMany({
       where: { id: contactId, userId, updatedAt: existingContact.updatedAt },
-      data: {
-        ...encryptedContactStorageData({
-          ...parsed.details,
-          lastContact: existingDetails.lastContact,
-        }),
-      },
+      data: { ...encryptedContactStorageData(updatedDetails) },
     });
     if (updated.count > 0 && addressChanged) {
       await transaction.mailingListContact.updateMany({
@@ -368,11 +494,13 @@ export async function updateContact(
     addressRegion,
     addressPostalCode,
     addressCountry: addressCountry || null,
+    addressLabelName: existingDetails.addressLabelName,
     company: getText(formData, "company") || null,
     notes: getText(formData, "notes") || null,
     lastContact: existingDetails.lastContact,
   };
   const addressChanged = mailingAddressChanged(existingDetails, updatedDetails);
+  if (addressChanged) updatedDetails.addressLabelName = null;
 
   const result = await db.$transaction(async (transaction) => {
     const updated = await transaction.contact.updateMany({
@@ -394,6 +522,67 @@ export async function updateContact(
   revalidatePath("/dashboard");
   if (addressChanged) revalidatePath("/dashboard/mailing-lists");
   return { error: "", success: true };
+}
+
+export async function updateAddressLabelName(formData: FormData) {
+  const userId = await getUserId();
+  const rawIds = formData.getAll("contactId");
+  if (
+    rawIds.length === 0 ||
+    rawIds.length > 5_000 ||
+    rawIds.some((id) => typeof id !== "string" || !id.trim())
+  ) {
+    throw new Error("Select the contacts for one complete mailing address.");
+  }
+
+  const contactIds = rawIds.map((id) => String(id).trim());
+  if (new Set(contactIds).size !== contactIds.length) {
+    throw new Error("A contact was selected more than once.");
+  }
+
+  const addressLabelName = getText(formData, "addressLabelName")
+    .replace(/\s+/g, " ");
+  if (addressLabelName.length > 100) {
+    throw new Error("An address name must be 100 characters or fewer.");
+  }
+
+  await db.$transaction(async (transaction) => {
+    const storedContacts = await transaction.contact.findMany({
+      where: { userId, id: { in: contactIds } },
+    });
+    if (storedContacts.length !== contactIds.length) {
+      throw new Error("Some selected contacts are unavailable.");
+    }
+
+    const contacts = storedContacts.map((contact) => ({
+      contact,
+      details: decryptContactDetails(contact),
+    }));
+    const addressGroups = groupContactsByAddress(
+      contacts.map(({ details }) => details),
+    );
+    if (addressGroups.length !== 1 || addressGroups[0]?.key === null) {
+      throw new Error("The selected contacts must share one complete mailing address.");
+    }
+
+    for (const { contact, details } of contacts) {
+      const updated = await transaction.contact.updateMany({
+        where: { id: contact.id, userId, updatedAt: contact.updatedAt },
+        data: {
+          ...encryptedContactStorageData({
+            ...details,
+            addressLabelName: addressLabelName || null,
+          }),
+        },
+      });
+      if (updated.count !== 1) {
+        throw new Error("A contact changed while its address name was being saved.");
+      }
+    }
+  });
+
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/mailing-lists");
 }
 
 function parseSpreadsheetBirthday(value: string): Date | null | undefined {
@@ -500,6 +689,7 @@ export async function importContacts(
       addressRegion: row.addressRegion,
       addressPostalCode: row.addressPostalCode,
       addressCountry: row.addressCountry || null,
+      addressLabelName: null,
       company: row.company || null,
       notes: row.notes || null,
       lastContact: null,

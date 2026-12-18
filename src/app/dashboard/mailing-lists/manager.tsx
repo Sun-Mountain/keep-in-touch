@@ -5,10 +5,9 @@ import { groupContactsByAddress } from "@/lib/contact-grouping.js";
 import {
   createMailingList,
   deleteMailingList,
-  updateMailingListAddressName,
   updateMailingListAddressSent,
   type CreateMailingListState,
-} from "../mailing-list-actions";
+} from "../../../lib/mailing-list-actions";
 
 type MailingAddressContact = {
   id: string;
@@ -21,6 +20,7 @@ type MailingAddressContact = {
   addressCountry: string | null;
   sentAt?: Date | null;
   addressLabelName?: string | null;
+  mailingListAddressLabelName?: string | null;
 };
 
 type SavedMailingList = {
@@ -87,6 +87,8 @@ export function MailingLists({
       ...group,
       isSent: group.contacts.every((contact) => contact.sentAt != null),
       addressLabelName:
+        group.contacts.find((contact) => contact.mailingListAddressLabelName)
+          ?.mailingListAddressLabelName ??
         group.contacts.find((contact) => contact.addressLabelName)?.addressLabelName ??
         null,
     })),
@@ -246,34 +248,6 @@ export function MailingLists({
                                 ))}
                               </address>
                             </div>
-                            <form
-                              action={updateMailingListAddressName}
-                              className="mailing-list-address-name-form"
-                            >
-                              <input
-                                name="mailingListId"
-                                type="hidden"
-                                value={list.id}
-                              />
-                              {group.contacts.map((contact) => (
-                                <input
-                                  key={contact.id}
-                                  name="contactId"
-                                  type="hidden"
-                                  value={contact.id}
-                                />
-                              ))}
-                              <label>
-                                Alternative address name
-                                <input
-                                  defaultValue={addressLabelName}
-                                  maxLength={100}
-                                  name="addressLabelName"
-                                  placeholder={names}
-                                />
-                              </label>
-                              <button type="submit">Save name</button>
-                            </form>
                             <form
                               action={updateMailingListAddressSent}
                               className="mailing-list-sent-form"

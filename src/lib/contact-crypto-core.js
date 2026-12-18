@@ -1,6 +1,7 @@
 import {
   createCipheriv,
   createDecipheriv,
+  createHmac,
   randomBytes,
 } from "node:crypto";
 
@@ -28,15 +29,24 @@ export function assertContactEncryptionKeyConfigured() {
   getEncryptionKey();
 }
 
+/** @param {string} addressKey */
+export function createAddressFingerprint(addressKey) {
+  return createHmac("sha256", getEncryptionKey())
+    .update(addressKey, "utf8")
+    .digest("hex");
+}
+
 /**
  * @param {{
  *   birthday: Date | null;
  *   lastContact: Date | null;
+ *   addressLabelName?: string | null;
  * }} details
  */
 export function serializeContactDetails(details) {
   return JSON.stringify({
     ...details,
+    addressLabelName: details.addressLabelName ?? null,
     birthday: details.birthday?.toISOString().slice(0, 10) ?? null,
     lastContact: details.lastContact?.toISOString() ?? null,
   });

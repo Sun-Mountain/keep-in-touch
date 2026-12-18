@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { ContactOutreach } from "@/app/dashboard/contact-outreach";
+import { ContactOutreach } from "@/components/contact-outreach";
 import { auth } from "@/lib/auth";
 import { decryptContactDetails } from "@/lib/contact-crypto";
 import { db } from "@/lib/db";
@@ -9,10 +9,22 @@ export default async function OutreachPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/");
 
-  const [storedContacts, gmailConnection, protonConnection] = await Promise.all([
+  const [
+    storedContacts,
+    userOutreachDefaults,
+    gmailConnection,
+    protonConnection,
+  ] = await Promise.all([
     db.contact.findMany({
       where: { userId: session.user.id },
       orderBy: { updatedAt: "desc" },
+    }),
+    db.user.findUnique({
+      where: { id: session.user.id },
+      select: {
+        defaultOutreachSubject: true,
+        defaultOutreachMessage: true,
+      },
     }),
     db.gmailConnection.findUnique({
       where: { userId: session.user.id },
@@ -39,12 +51,35 @@ export default async function OutreachPage() {
       </header>
 
       <ContactOutreach
-        contacts={contacts.map(({ id, name, email, phone }) => ({
+        contacts={contacts.map(({
           id,
           name,
           email,
           phone,
+          addressLine1,
+          addressLine2,
+          addressCity,
+          addressRegion,
+          addressPostalCode,
+          addressCountry,
+        }) => ({
+          id,
+          name,
+          email,
+          phone,
+          addressLine1,
+          addressLine2,
+          addressCity,
+          addressRegion,
+          addressPostalCode,
+          addressCountry,
         }))}
+        defaultOutreachSubject={
+          userOutreachDefaults?.defaultOutreachSubject ?? null
+        }
+        defaultOutreachMessage={
+          userOutreachDefaults?.defaultOutreachMessage ?? null
+        }
         gmailEmail={gmailConnection?.email ?? null}
         protonEmail={protonConnection?.email ?? null}
         gmailOAuthConfigured={Boolean(
