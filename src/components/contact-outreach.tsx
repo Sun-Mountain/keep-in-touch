@@ -114,14 +114,11 @@ export function ContactOutreach({
   function getDraftHref(contact: OutreachContact) {
     const body = renderOutreachTemplate(message, contact.name);
     if (channel === "email" && contact.email) {
-      const params = new URLSearchParams({
-        subject: renderOutreachTemplate(
-          subject,
-          contact.name.replace(/[\r\n]+/g, " "),
-        ),
-        body,
-      });
-      return `mailto:${encodeURIComponent(contact.email)}?${params}`;
+      const draftSubject = renderOutreachTemplate(
+        subject,
+        contact.name.replace(/[\r\n]+/g, " "),
+      );
+      return `mailto:${encodeURIComponent(contact.email)}?subject=${encodeURIComponent(draftSubject)}&body=${encodeURIComponent(body)}`;
     }
     if (channel === "text" && contact.phone) {
       return `sms:${encodeURIComponent(contact.phone)}?body=${encodeURIComponent(body)}`;

@@ -65,6 +65,7 @@ test("prepares individual personal email and text drafts for selected contacts",
   });
   await expect(emailDraft).toHaveAttribute("href", /^mailto:/);
   const emailHref = await emailDraft.getAttribute("href");
+  expect(emailHref).not.toContain("+");
   const emailDraftBody = new URLSearchParams(
     (emailHref ?? "").split("?")[1],
   ).get("body");
