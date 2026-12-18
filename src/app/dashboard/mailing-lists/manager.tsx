@@ -2,8 +2,12 @@
 
 import { useActionState, useEffect, useState, useTransition } from "react";
 import {
+  CONTACT_SORT_OPTIONS,
   groupContactsByAddress,
   hasMailingAddress,
+  isContactSortOrder,
+  sortContacts,
+  type ContactSortOrder,
 } from "@/lib/contact-grouping.js";
 import {
   createMailingList,
@@ -61,6 +65,7 @@ export function MailingLists({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [contactSearch, setContactSearch] = useState("");
   const [selectedTagId, setSelectedTagId] = useState("");
+  const [sortOrder, setSortOrder] = useState<ContactSortOrder>("first-asc");
   const [printingListId, setPrintingListId] = useState<string | null>(null);
   const [isUpdatingSentStatus, startSentStatusTransition] = useTransition();
   const [createState, createAction, isPending] = useActionState(
@@ -79,8 +84,11 @@ export function MailingLists({
   const contactsMatchingTag = eligibleContacts.filter(
     (contact) => !selectedTagId || contact.tagIds?.includes(selectedTagId),
   );
-  const visibleContacts = contactsMatchingTag.filter((contact) =>
-    contact.name.toLowerCase().includes(normalizedSearch),
+  const visibleContacts = sortContacts(
+    contactsMatchingTag.filter((contact) =>
+      contact.name.toLowerCase().includes(normalizedSearch),
+    ),
+    sortOrder,
   );
   const visibleContactIds = visibleContacts.map((contact) => contact.id);
   const hasActiveFilters = Boolean(normalizedSearch || selectedTagId);
@@ -139,6 +147,26 @@ export function MailingLists({
                 {tags.map((tag) => (
                   <option key={tag.id} value={tag.id}>
                     {tag.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {eligibleContacts.length > 0 && (
+            <label className="mailing-list-tag-filter">
+              Sort contacts by
+              <select
+                onChange={(event) => {
+                  const nextSortOrder = event.currentTarget.value;
+                  if (isContactSortOrder(nextSortOrder)) {
+                    setSortOrder(nextSortOrder);
+                  }
+                }}
+                value={sortOrder}
+              >
+                {CONTACT_SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
                   </option>
                 ))}
               </select>

@@ -141,6 +141,28 @@ test("creates, deletes, adds, and removes address tags", async ({ page }) => {
   await page.getByLabel("Postal code").fill("12345");
   await page.getByRole("button", { name: "Add to your circle" }).click();
   await expect(page.getByRole("heading", { name: "Different Address Contact" })).toBeVisible();
+  await expect(page.locator(".contact-list h3")).toHaveText([
+    "Different Address Contact",
+    "Playwright Contact",
+    "Second Playwright Contact",
+  ]);
+  const infoFilter = page.getByLabel("Filter by contact info");
+  await infoFilter.selectOption("missing");
+  await page.getByRole("button", { name: "Apply filter" }).click();
+  await expect(page.locator(".contacts-heading > span")).toHaveText("0");
+  await expect(
+    page.getByText("No contacts are missing an email address and phone number."),
+  ).toBeVisible();
+  await infoFilter.selectOption("email-only");
+  await page.getByRole("button", { name: "Apply filter" }).click();
+  await expect(page.locator(".contacts-heading > span")).toHaveText("3");
+  await infoFilter.selectOption("phone-only");
+  await page.getByRole("button", { name: "Apply filter" }).click();
+  await expect(page.locator(".contacts-heading > span")).toHaveText("0");
+  await expect(page.getByText("No contacts have only a phone number.")).toBeVisible();
+  await infoFilter.selectOption("all");
+  await page.getByRole("button", { name: "Apply filter" }).click();
+  await expect(page.locator(".contacts-heading > span")).toHaveText("3");
 
   const tagFilter = page.locator("#contact-tag-filter");
   await tagFilter.selectOption({ label: "Neighbors" });
@@ -152,6 +174,34 @@ test("creates, deletes, adds, and removes address tags", async ({ page }) => {
   await page.getByRole("button", { name: "Apply filter" }).click();
   await expect(page.locator(".contacts-heading > span")).toHaveText("3");
   await expect(page.getByRole("heading", { name: "Different Address Contact" })).toBeVisible();
+
+  const nameFilter = page.getByLabel("Filter contacts by name");
+  const sortFilter = page.getByLabel("Sort contacts by");
+  await expect(sortFilter).toHaveValue("first-asc");
+  await sortFilter.selectOption("last-desc");
+  await page.getByRole("button", { name: "Apply filter" }).click();
+  await expect(page.locator(".contact-list h3")).toHaveText([
+    "Second Playwright Contact",
+    "Playwright Contact",
+    "Different Address Contact",
+  ]);
+  await sortFilter.selectOption("first-asc");
+  await page.getByRole("button", { name: "Apply filter" }).click();
+  await expect(page.locator(".contact-list h3")).toHaveText([
+    "Different Address Contact",
+    "Playwright Contact",
+    "Second Playwright Contact",
+  ]);
+  await nameFilter.fill("  sEcOnD  ");
+  await page.getByRole("button", { name: "Apply filter" }).click();
+  await expect(page.locator(".contacts-heading > span")).toHaveText("1");
+  await expect(page.getByRole("heading", { name: "Second Playwright Contact" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { exact: true, name: "Playwright Contact" }),
+  ).toHaveCount(0);
+  await nameFilter.fill("");
+  await page.getByRole("button", { name: "Apply filter" }).click();
+  await expect(page.locator(".contacts-heading > span")).toHaveText("3");
 
   await tagManager.getByLabel("Tag name").fill("Selected");
   await tagManager.getByRole("button", { name: "Create tag" }).click();
