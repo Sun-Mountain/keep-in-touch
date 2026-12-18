@@ -155,6 +155,9 @@ test("creates, deletes, adds, and removes address tags", async ({ page }) => {
 
   await tagManager.getByLabel("Tag name").fill("Selected");
   await tagManager.getByRole("button", { name: "Create tag" }).click();
+  await expect(tagManager.getByRole("list", { name: "Created tags" })).toContainText(
+    "Selected",
+  );
   const bulkTagSummary = page.locator(".bulk-address-tag-editor > summary");
   const isBulkTagEditorOpen = await bulkTagSummary.evaluate((summary) =>
     summary.parentElement?.hasAttribute("open"),

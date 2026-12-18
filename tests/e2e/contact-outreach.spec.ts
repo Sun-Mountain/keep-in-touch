@@ -184,6 +184,9 @@ Thanks!`;
   await jamieAddressTagPicker
     .getByRole("button", { name: 'Create "Draft group" and add' })
     .click();
+  await expect(
+    jamieAddressTagPicker.getByRole("list", { name: "Address tags" }),
+  ).toContainText("Draft group");
 
   await page.goto("/dashboard/outreach");
   await page.getByLabel("Filter by tag").selectOption({ label: "Draft group" });

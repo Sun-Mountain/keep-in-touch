@@ -170,6 +170,9 @@ test("saves, prints, and deletes reusable lists from all or selected contacts", 
   await sharedTagPicker
     .getByRole("button", { name: 'Create "Household" and add' })
     .click();
+  await expect(
+    sharedTagPicker.getByRole("list", { name: "Address tags" }),
+  ).toContainText("Household");
 
   await page.goto("/dashboard/mailing-lists");
   const mailingListTagFilter = page.getByLabel("Filter contacts by tag");

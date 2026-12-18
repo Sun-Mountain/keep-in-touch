@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { updateAddressTagsForContacts } from "@/lib/actions";
 
 type ContactOption = { id: string; name: string; tagIds: string[] };
 type TagOption = { id: string; name: string };
+type ContactTagUpdate = { contactId: string; tagId: string; checked: boolean };
 
 export function BulkAddressTagEditor({
   contacts,
@@ -15,10 +16,24 @@ export function BulkAddressTagEditor({
 }) {
   const [selectedTagId, setSelectedTagId] = useState("");
   const [isPending, startTransition] = useTransition();
+  const [optimisticContacts, updateOptimisticTag] = useOptimistic(
+    contacts,
+    (currentContacts, update: ContactTagUpdate) =>
+      currentContacts.map((contact) => {
+        if (contact.id !== update.contactId) return contact;
+        const tagIds = update.checked
+          ? [...new Set([...contact.tagIds, update.tagId])]
+          : contact.tagIds.filter((tagId) => tagId !== update.tagId);
+        return { ...contact, tagIds };
+      }),
+  );
 
   if (contacts.length === 0 || tags.length === 0) return null;
 
   const selectedTag = tags.find((tag) => tag.id === selectedTagId);
+  const optimisticContactsById = new Map(
+    optimisticContacts.map((contact) => [contact.id, contact]),
+  );
 
   return (
     <details className="bulk-address-tag-editor">
@@ -54,15 +69,25 @@ export function BulkAddressTagEditor({
               <label>
                 <input
                   aria-label={`Select ${contact.name}`}
-                  checked={selectedTagId !== "" && contact.tagIds.includes(selectedTagId)}
+                  checked={
+                    selectedTagId !== "" &&
+                    (optimisticContactsById.get(contact.id)?.tagIds.includes(selectedTagId) ??
+                      false)
+                  }
                   disabled={!selectedTag || isPending}
                   onChange={(event) => {
                     if (!selectedTag) return;
                     const formData = new FormData();
                     formData.set("contactId", contact.id);
                     formData.set("tagId", selectedTag.id);
-                    formData.set("operation", event.currentTarget.checked ? "add" : "remove");
+                    const checked = event.currentTarget.checked;
+                    formData.set("operation", checked ? "add" : "remove");
                     startTransition(async () => {
+                      updateOptimisticTag({
+                        contactId: contact.id,
+                        tagId: selectedTag.id,
+                        checked,
+                      });
                       await updateAddressTagsForContacts(formData);
                     });
                   }}
