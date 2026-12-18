@@ -18,10 +18,14 @@ export default async function Navigation() {
   return (
     <nav aria-label="Main navigation" className="navigation">
       <div className="navigation-links">
-        <Link href="/dashboard"><Home /></Link>
-        <Link href="/dashboard/mailing-lists"><MailOutlineOutlined /></Link>
-        <Link href="/dashboard/outreach"><Outbox /></Link>
-        <Link href="/dashboard/settings"><Settings /></Link>
+        <Link aria-label="Your circle" href="/dashboard"><Home /></Link>
+        <Link aria-label="Mailing lists" href="/dashboard/mailing-lists">
+          <MailOutlineOutlined />
+        </Link>
+        <Link aria-label="Email and text" href="/dashboard/outreach">
+          <Outbox />
+        </Link>
+        <Link aria-label="Settings" href="/dashboard/settings"><Settings /></Link>
         <SignOutButton />
       </div>
     </nav>
