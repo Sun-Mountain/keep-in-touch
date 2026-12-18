@@ -6,7 +6,7 @@ import {
   disconnectGmail,
   disconnectProton,
   type ProtonConnectionState,
-} from "@/app/dashboard/outreach-actions";
+} from "@/components/outreach-actions";
 
 const initialProtonConnectionState: ProtonConnectionState = { status: "idle" };
 

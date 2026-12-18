@@ -7,7 +7,7 @@ import {
   deleteMailingList,
   updateMailingListAddressSent,
   type CreateMailingListState,
-} from "../mailing-list-actions";
+} from "../../../lib/mailing-list-actions";
 
 type MailingAddressContact = {
   id: string;

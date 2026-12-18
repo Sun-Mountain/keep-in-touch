@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { importContacts } from "./actions";
+import { importContacts } from "../lib/actions";
 import type { ContactImportState } from "@/lib/contact-spreadsheet";
 import { ContactUpdateConfirmation } from "./contact-update-confirmation";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useState } from "react";
-import { updateContact } from "./actions";
+import { updateContact } from "../lib/actions";
 
 type EditableContact = {
   id: string;

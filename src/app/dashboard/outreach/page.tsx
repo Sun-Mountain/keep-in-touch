@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { ContactOutreach } from "@/app/dashboard/contact-outreach";
+import { ContactOutreach } from "@/components/contact-outreach";
 import { auth } from "@/lib/auth";
 import { decryptContactDetails } from "@/lib/contact-crypto";
 import { db } from "@/lib/db";

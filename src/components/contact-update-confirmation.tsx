@@ -4,7 +4,7 @@ import { useActionState, useEffect, useState } from "react";
 import {
   confirmContactUpdate,
   type ConfirmContactUpdateState,
-} from "./actions";
+} from "../lib/actions";
 import type {
   ContactInputValues,
   ContactMatchCandidate,

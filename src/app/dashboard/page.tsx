@@ -5,13 +5,13 @@ import {
   deleteContactTag,
   removeAddressTag,
   createContactTag,
-} from "@/app/dashboard/actions";
-import { ContactEditor } from "@/app/dashboard/contact-editor";
-import { ContactImportForm } from "@/app/dashboard/contact-import-form";
-import { ContactForm } from "@/app/dashboard/contact-form";
-import { AddressTagPicker } from "@/app/dashboard/address-tag-picker";
-import { EraseContactsButton } from "@/app/dashboard/erase-contacts-button";
-import { AddressLabelNameEditor } from "@/app/dashboard/address-label-name-editor";
+} from "@/lib/actions";
+import { ContactEditor } from "@/components/contact-editor";
+import { ContactImportForm } from "@/components/contact-import-form";
+import { ContactForm } from "@/components/contact-form";
+import { AddressTagPicker } from "@/components/address-tag-picker";
+import { EraseContactsButton } from "@/components/erase-contacts-button";
+import { AddressLabelNameEditor } from "@/components/address-label-name-editor";
 import type { Contact } from "@/generated/prisma/client";
 import { auth } from "@/lib/auth";
 import {

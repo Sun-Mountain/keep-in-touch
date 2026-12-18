@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { updateAddressLabelName } from "./actions";
+import { updateAddressLabelName } from "../lib/actions";
 
 export function AddressLabelNameEditor({
   contactIds,

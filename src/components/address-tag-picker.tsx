@@ -4,7 +4,7 @@ import { useState } from "react";
 import {
   addAddressTag,
   createAndAddAddressTag,
-} from "@/app/dashboard/actions";
+} from "@/lib/actions";
 
 type TagOption = { id: string; name: string };
 

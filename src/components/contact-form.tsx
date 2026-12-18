@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, useState, type FormEvent } from "react";
-import { addContact } from "./actions";
-import type { AddContactState } from "./actions";
+import { addContact } from "../lib/actions";
+import type { AddContactState } from "../lib/actions";
 import { ContactUpdateConfirmation } from "./contact-update-confirmation";
 
 const initialState: AddContactState = { status: "idle" };
