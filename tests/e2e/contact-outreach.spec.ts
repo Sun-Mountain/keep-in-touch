@@ -60,7 +60,7 @@ test("prepares personal email and text drafts and combines shared-address contac
 
   await page.getByRole("checkbox", { name: "Select Jamie Taylor" }).check();
   const previewBody = await page.locator(".outreach-preview p").textContent();
-  const expectedDefaultBody = `Hi Jamie Taylor,
+  const expectedDefaultBody = `Hi Jamie,
 
 I'm checking whether I have your current contact information. Is what I have for you still up to date? Let me know if anything has changed.
 

@@ -19,7 +19,7 @@ test("renders every name placeholder as literal contact text", () => {
 
 test("defines a bounded outreach batch and a default message", () => {
   assert.equal(MAX_OUTREACH_RECIPIENTS, 25);
-  assert.match(DEFAULT_OUTREACH_MESSAGE, /\{\{name\}\}/);
+  assert.match(DEFAULT_OUTREACH_MESSAGE, /\{\{firstName\}\}/);
 });
 
 test("formats the address for outreach drafts and omits blank fields", () => {
@@ -78,6 +78,7 @@ test("combines selected contacts at the same address for email and text", () => 
   const emailGroups = groupOutreachRecipients(contacts, "email");
   assert.equal(emailGroups.length, 1);
   assert.equal(emailGroups[0].name, "Jamie Taylor and Alex Taylor");
+  assert.equal(emailGroups[0].firstName, "Jamie and Alex");
   assert.deepEqual(emailGroups[0].recipients, [
     "jamie@example.test",
     "alex@example.test",
@@ -85,6 +86,18 @@ test("combines selected contacts at the same address for email and text", () => 
   assert.deepEqual(
     groupOutreachRecipients(contacts, "text")[0].recipients,
     ["+15551234567", "+15559876543"],
+  );
+});
+
+test("renders first-name placeholders without changing full-name placeholders", () => {
+  assert.equal(
+    renderOutreachTemplate(
+      "Hi {{firstName}} and {{name}}",
+      "Jamie Taylor and Alex Taylor",
+      undefined,
+      "Jamie and Alex",
+    ),
+    "Hi Jamie and Alex and Jamie Taylor and Alex Taylor",
   );
 });
 

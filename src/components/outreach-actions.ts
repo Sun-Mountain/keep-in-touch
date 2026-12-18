@@ -321,11 +321,14 @@ export async function sendEmailOutreach(
           renderOutreachTemplate(
             subjectTemplate,
             recipient.name,
+            undefined,
+            recipient.firstName,
           ),
           renderOutreachTemplate(
             messageTemplate,
             recipient.name,
             recipient.address,
+            recipient.firstName,
           ),
         );
         sent += 1;

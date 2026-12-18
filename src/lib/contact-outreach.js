@@ -6,7 +6,7 @@ export const DEFAULT_OUTREACH_SUBJECT = "Are your contact details up to date?";
 export const MAX_OUTREACH_SUBJECT_LENGTH = 200;
 export const MAX_OUTREACH_MESSAGE_LENGTH = 5_000;
 
-export const DEFAULT_OUTREACH_MESSAGE = `Hi {{name}},
+export const DEFAULT_OUTREACH_MESSAGE = `Hi {{firstName}},
 
 I'm checking whether I have your current contact information. Is what I have for you still up to date? Let me know if anything has changed.
 
@@ -63,6 +63,7 @@ export function groupOutreachRecipients(contacts, channel) {
     const names = group
       .map((contact) => contact.name.replace(/[\r\n]+/g, " ").trim())
       .filter(Boolean);
+    const firstNames = names.map((name) => name.split(/\s+/)[0]);
     const recipients = [];
     const seenRecipients = new Set();
     for (const contact of group) {
@@ -83,6 +84,10 @@ export function groupOutreachRecipients(contacts, channel) {
         names.length > 1
           ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
           : (names[0] ?? ""),
+      firstName:
+        firstNames.length > 1
+          ? `${firstNames.slice(0, -1).join(", ")} and ${firstNames[firstNames.length - 1]}`
+          : (firstNames[0] ?? ""),
       recipients,
       address: group[0],
     };
@@ -117,14 +122,18 @@ export function createSmsDraftHref(
  * @param {string} template
  * @param {string} name
  * @param {OutreachAddress} [contact]
+ * @param {string} [firstName]
  */
-export function renderOutreachTemplate(template, name, contact) {
+export function renderOutreachTemplate(template, name, contact, firstName) {
   const address = contact ? formatOutreachAddress(contact) : "";
+  const resolvedFirstName =
+    firstName ?? name.trim().split(/\s+/)[0] ?? "";
 
   return template.replace(
-    /\{\{\s*(name|address)\s*\}\}/gi,
+    /\{\{\s*(name|firstName|address)\s*\}\}/gi,
     (placeholder, token) => {
       if (token.toLowerCase() === "name") return name;
+      if (token.toLowerCase() === "firstname") return resolvedFirstName;
       return contact ? address : placeholder;
     },
   );
@@ -134,11 +143,12 @@ export function renderOutreachTemplate(template, name, contact) {
  * @param {string} template
  * @param {string} name
  * @param {OutreachAddress} contact
+ * @param {string} [firstName]
  */
-export function renderOutreachDraftMessage(template, name, contact) {
+export function renderOutreachDraftMessage(template, name, contact, firstName) {
   const address = formatOutreachAddress(contact);
   const hasAddressPlaceholder = /\{\{\s*address\s*\}\}/i.test(template);
-  const message = renderOutreachTemplate(template, name, contact);
+  const message = renderOutreachTemplate(template, name, contact, firstName);
 
   return address && !hasAddressPlaceholder
     ? `${message}\n\nIs this address still correct?\n${address}`

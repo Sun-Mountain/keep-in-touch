@@ -190,12 +190,15 @@ export function ContactOutreach({
       message,
       group.name,
       group.address,
+      group.firstName,
     );
     const recipients = group.recipients.map(encodeURIComponent).join(",");
     if (channel === "email" && recipients) {
       const draftSubject = renderOutreachTemplate(
         subject,
         group.name,
+        undefined,
+        group.firstName,
       );
       return `mailto:${recipients}?subject=${encodeURIComponent(draftSubject)}&body=${encodeURIComponent(body)}`;
     }
@@ -430,9 +433,9 @@ export function ContactOutreach({
           </span>
         )}
         <span>
-          Use {"{{name}}"} to personalize each message and {"{{address}}"} to
-          place the formatted address. Drafts append an address confirmation
-          after a blank line when omitted.
+          Use {"{{name}}"} for full names, {"{{firstName}}"} for first names,
+          and {"{{address}}"} to place the formatted address. Drafts append an
+          address confirmation after a blank line when omitted.
         </span>
       </label>
 
@@ -443,6 +446,8 @@ export function ContactOutreach({
               {renderOutreachTemplate(
                 subject,
                 firstSelectedGroup.name,
+                undefined,
+                firstSelectedGroup.firstName,
               )}
             </strong>
           )}
@@ -452,11 +457,13 @@ export function ContactOutreach({
                   message,
                   firstSelectedGroup.name,
                   firstSelectedGroup.address,
+                  firstSelectedGroup.firstName,
                 )
               : renderOutreachDraftMessage(
                   message,
                   firstSelectedGroup.name,
                   firstSelectedGroup.address,
+                  firstSelectedGroup.firstName,
                 )}
           </p>
         </div>
