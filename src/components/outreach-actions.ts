@@ -11,6 +11,7 @@ import {
   MAX_OUTREACH_MESSAGE_LENGTH,
   MAX_OUTREACH_RECIPIENTS,
   MAX_OUTREACH_SUBJECT_LENGTH,
+  groupOutreachRecipients,
   renderOutreachTemplate,
 } from "@/lib/contact-outreach.js";
 import { auth } from "@/lib/auth";
@@ -235,29 +236,31 @@ export async function sendEmailOutreach(
   const availableRecipients = recipients.filter(
     (recipient): recipient is NonNullable<typeof recipient> => recipient !== undefined,
   );
-  const prepared = availableRecipients.map((recipient) => {
-    const email = recipient.details.email?.trim().toLowerCase() ?? "";
-    return {
-      name: recipient.details.name,
-      email,
-      address: {
-        addressLine1: recipient.details.addressLine1,
-        addressLine2: recipient.details.addressLine2,
-        addressCity: recipient.details.addressCity,
-        addressRegion: recipient.details.addressRegion,
-        addressPostalCode: recipient.details.addressPostalCode,
-        addressCountry: recipient.details.addressCountry,
-      },
-      valid: isValidOutreachEmail(email),
-    };
-  });
-  if (prepared.some((recipient) => !recipient.valid)) {
+  const prepared = groupOutreachRecipients(
+    availableRecipients.map(({ contact, details }) => ({
+      id: contact.id,
+      ...details,
+      email: details.email?.trim().toLowerCase() ?? null,
+    })),
+    "email",
+  );
+  if (
+    prepared.some(
+      (group) =>
+        group.recipients.length === 0 ||
+        group.recipients.some((email) => !isValidOutreachEmail(email)),
+    )
+  ) {
     return errorState(
       "Every selected contact needs a valid email address to send email.",
     );
   }
 
-  let sendMessage: (to: string, subject: string, body: string) => Promise<void>;
+  let sendMessage: (
+    to: string[],
+    subject: string,
+    body: string,
+  ) => Promise<void>;
   let protonTransporter: ReturnType<typeof createProtonTransporter> | null = null;
   if (provider === "gmail") {
     const config = googleConfig;
@@ -311,22 +314,25 @@ export async function sendEmailOutreach(
   let sent = 0;
   const sentContactIds: string[] = [];
   try {
-    for (const [index, recipient] of prepared.entries()) {
+    for (const recipient of prepared) {
       try {
         await sendMessage(
-          recipient.email,
+          recipient.recipients,
           renderOutreachTemplate(
             subjectTemplate,
-            recipient.name.replace(/[\r\n]+/g, " "),
+            recipient.name,
+            undefined,
+            recipient.firstName,
           ),
           renderOutreachTemplate(
             messageTemplate,
             recipient.name,
             recipient.address,
+            recipient.firstName,
           ),
         );
         sent += 1;
-        sentContactIds.push(contactIds[index]);
+        sentContactIds.push(...recipient.contacts.map((contact) => contact.id));
       } catch (error) {
         const message = providerErrorMessage(error);
         if (!message) throw error;

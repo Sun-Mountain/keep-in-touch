@@ -6,12 +6,17 @@ export function isValidOutreachEmail(value) {
 }
 
 /**
- * @param {string} to
+ * @param {string | string[]} to
  * @param {string} subject
  * @param {string} body
  */
 export function createRawGmailMessage(to, subject, body) {
-  if (!isValidOutreachEmail(to) || /[\r\n]/.test(subject)) {
+  const recipients = Array.isArray(to) ? to : [to];
+  if (
+    recipients.length === 0 ||
+    recipients.some((recipient) => !isValidOutreachEmail(recipient)) ||
+    /[\r\n]/.test(subject)
+  ) {
     throw new Error("The recipient email or subject is invalid.");
   }
 
@@ -21,7 +26,7 @@ export function createRawGmailMessage(to, subject, body) {
     .match(/.{1,76}/g)
     ?.join("\r\n") ?? "";
   const mimeMessage = [
-    `To: ${to}`,
+    `To: ${recipients.join(", ")}`,
     `Subject: =?UTF-8?B?${encodedSubject}?=`,
     "MIME-Version: 1.0",
     "Content-Type: text/plain; charset=UTF-8",

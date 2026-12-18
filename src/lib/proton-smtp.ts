@@ -59,7 +59,7 @@ export async function verifyProtonSmtp(email: string, token: string) {
 export async function sendProtonMessage(
   transporter: ReturnType<typeof createProtonTransporter>,
   from: string,
-  to: string,
+  to: string | string[],
   subject: string,
   body: string,
 ) {

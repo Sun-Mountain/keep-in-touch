@@ -1,7 +1,10 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { groupContactsByAddress } from "@/lib/contact-grouping.js";
+import {
+  groupContactsByAddress,
+  hasMailingAddress,
+} from "@/lib/contact-grouping.js";
 import {
   createMailingList,
   deleteMailingList,
@@ -71,13 +74,7 @@ export function MailingLists({
     window.print();
     return () => window.removeEventListener("afterprint", handleAfterPrint);
   }, [printingListId]);
-  const eligibleContacts = contacts.filter(
-    (contact) =>
-      contact.addressLine1?.trim() &&
-      contact.addressCity?.trim() &&
-      contact.addressRegion?.trim() &&
-      contact.addressPostalCode?.trim(),
-  );
+  const eligibleContacts = contacts.filter(hasMailingAddress);
   const normalizedSearch = contactSearch.trim().toLowerCase();
   const contactsMatchingTag = eligibleContacts.filter(
     (contact) => !selectedTagId || contact.tagIds?.includes(selectedTagId),
@@ -167,7 +164,8 @@ export function MailingLists({
           </div>
           {eligibleContacts.length === 0 ? (
             <p className="outreach-muted">
-              Add contacts with a complete mailing address to create a list.
+              Add contacts with a street address and city, plus a region, postal
+              code, or country to create a list.
             </p>
           ) : visibleContacts.length === 0 ? (
             <p className="outreach-muted">

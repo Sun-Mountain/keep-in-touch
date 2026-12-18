@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { decryptContactDetails } from "@/lib/contact-crypto";
+import { hasMailingAddress } from "@/lib/contact-grouping.js";
 import { db } from "@/lib/db";
 
 const MAX_MAILING_LIST_MEMBERS = 5_000;
@@ -67,12 +68,7 @@ export async function createMailingList(
   );
   const hasIncompleteAddress = contactIds.some((id) => {
     const contact = contactsById.get(id);
-    return (
-      !contact?.addressLine1?.trim() ||
-      !contact.addressCity?.trim() ||
-      !contact.addressRegion?.trim() ||
-      !contact.addressPostalCode?.trim()
-    );
+    return !contact || !hasMailingAddress(contact);
   });
   if (hasIncompleteAddress) {
     return {
