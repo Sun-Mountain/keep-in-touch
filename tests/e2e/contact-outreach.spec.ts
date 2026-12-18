@@ -152,4 +152,46 @@ Thanks!`;
     "123 Test Street\nTestville, Test State, 12345",
   );
   expect(textDraftBody).not.toContain("Is this address still correct?");
+
+  await page.goto("/dashboard");
+  const addContactSummary = page
+    .locator("details.add-contact-panel")
+    .filter({ hasText: "A new connection" })
+    .locator("summary");
+  const isAddContactOpen = await addContactSummary.evaluate((summary) =>
+    summary.parentElement?.hasAttribute("open"),
+  );
+  if (!isAddContactOpen) await addContactSummary.click();
+  await page.getByLabel("Name", { exact: true }).fill("Unfiltered Contact");
+  await page.getByRole("textbox", { name: "Email", exact: true }).fill(
+    "unfiltered@example.test",
+  );
+  await page.getByLabel("Phone number").fill("+15557654321");
+  await page.getByLabel("Street address").fill("456 Other Street");
+  await page.getByLabel("City").fill("Testville");
+  await page.getByLabel("State / province / region").fill("Test State");
+  await page.getByLabel("Postal code").fill("12345");
+  await page.getByRole("button", { name: "Add to your circle" }).click();
+  await expect(page.getByRole("heading", { name: "Unfiltered Contact" })).toBeVisible();
+
+  const jamieAddressTagPicker = page
+    .locator(".contact-list > .contact-card")
+    .filter({ hasText: "Jamie Taylor" })
+    .locator(".address-tag-editor");
+  await jamieAddressTagPicker
+    .getByLabel("Filter or create an address tag")
+    .fill("Draft group");
+  await jamieAddressTagPicker
+    .getByRole("button", { name: 'Create "Draft group" and add' })
+    .click();
+
+  await page.goto("/dashboard/outreach");
+  await page.getByLabel("Filter by tag").selectOption({ label: "Draft group" });
+  await expect(page.locator(".outreach-contact-list > li")).toHaveCount(1);
+  await expect(
+    page.getByRole("checkbox", { name: "Select Jamie Taylor" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "Select Unfiltered Contact" }),
+  ).toHaveCount(0);
 });

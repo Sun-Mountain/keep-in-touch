@@ -401,6 +401,18 @@ button {
     color: $space-indigo;
     font: inherit;
   }
+
+  select {
+    box-sizing: border-box;
+    min-height: 40px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid rgba(74, 78, 105, 0.24);
+    border-radius: 5px;
+    background: #fff;
+    color: $space-indigo;
+    font: inherit;
+  }
 }
 
 .outreach-contact-list,
@@ -1510,6 +1522,22 @@ button {
 
   input {
     appearance: none;
+  }
+}
+
+.mailing-list-builder > .mailing-list-tag-filter {
+  margin-top: 14px;
+
+  select {
+    box-sizing: border-box;
+    min-height: 40px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid rgba(74, 78, 105, 0.24);
+    border-radius: 5px;
+    background: #fff;
+    color: $space-indigo;
+    font: inherit;
   }
 }
 

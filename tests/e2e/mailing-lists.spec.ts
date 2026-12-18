@@ -146,4 +146,38 @@ test("saves, prints, and deletes reusable lists from all or selected contacts", 
   await justJamieList.locator("summary").click();
   await justJamieList.getByRole("button", { name: "Delete list" }).click();
   await expect(listSection.locator(".saved-mailing-list")).toHaveCount(1);
+
+  await page.goto("/dashboard");
+  const isAddContactOpen = await addContactSummary.evaluate((summary) =>
+    summary.parentElement?.hasAttribute("open"),
+  );
+  if (!isAddContactOpen) await addContactSummary.click();
+  await page.getByLabel("Name", { exact: true }).fill("Unlisted Contact");
+  await page.getByRole("textbox", { name: "Email", exact: true }).fill(
+    "unlisted-contact@example.test",
+  );
+  await page.getByLabel("Street address").fill("456 Other Street");
+  await page.getByLabel("City").fill("Testville");
+  await page.getByLabel("State / province / region").fill("Test State");
+  await page.getByLabel("Postal code").fill("12345");
+  await page.getByRole("button", { name: "Add to your circle" }).click();
+  await expect(page.getByRole("heading", { name: "Unlisted Contact" })).toBeVisible();
+
+  const sharedTagPicker = page
+    .locator(".contact-list > .shared-address-card")
+    .locator(".address-tag-editor");
+  await sharedTagPicker.getByLabel("Filter or create an address tag").fill("Household");
+  await sharedTagPicker
+    .getByRole("button", { name: 'Create "Household" and add' })
+    .click();
+
+  await page.goto("/dashboard/mailing-lists");
+  const mailingListTagFilter = page.getByLabel("Filter contacts by tag");
+  await mailingListTagFilter.selectOption({ label: "Household" });
+  await expect(listSection.locator(".mailing-list-contact-options > li")).toHaveCount(2);
+  await expect(listSection.getByRole("checkbox", { name: /Jamie Taylor/ })).toBeVisible();
+  await expect(listSection.getByRole("checkbox", { name: /Alex Morgan/ })).toBeVisible();
+  await expect(listSection.getByRole("checkbox", { name: /Unlisted Contact/ })).toHaveCount(0);
+  await mailingListTagFilter.selectOption({ label: "All tags" });
+  await expect(listSection.locator(".mailing-list-contact-options > li")).toHaveCount(3);
 });
