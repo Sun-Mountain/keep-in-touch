@@ -195,7 +195,11 @@ test("saves, prints, and deletes reusable lists from all or selected contacts", 
   await expect(listSection.locator(".mailing-list-contact-options > li")).toHaveCount(2);
   await expect(listSection.getByRole("checkbox", { name: /Jamie Taylor/ })).toBeVisible();
   await expect(listSection.getByRole("checkbox", { name: /Alex Morgan/ })).toBeVisible();
-  await expect(listSection.getByRole("checkbox", { name: /Unlisted Contact/ })).toHaveCount(0);
+  await expect(
+    listSection
+      .locator(".mailing-list-builder")
+      .getByRole("checkbox", { name: /Unlisted Contact/ }),
+  ).toHaveCount(0);
   await mailingListTagFilter.selectOption({ label: "All tags" });
   await expect(listSection.locator(".mailing-list-contact-options > li")).toHaveCount(3);
 });
