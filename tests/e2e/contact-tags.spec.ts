@@ -181,9 +181,10 @@ test("creates, deletes, adds, and removes address tags", async ({ page }) => {
   await expect(secondContactCheckbox).toBeChecked();
   await otherAddressCheckbox.check();
   await expect(otherAddressCheckbox).toBeChecked();
-  await expect(
-    page.locator(".address-tag-editor").filter({ hasText: "Selected" }),
-  ).toHaveCount(2);
+  const selectedTagChips = page
+    .locator(".contact-tag-chips > li")
+    .filter({ hasText: "Selected" });
+  await expect(selectedTagChips).toHaveCount(2);
 
   await expect(firstContactCheckbox).toBeChecked();
   await expect(secondContactCheckbox).toBeChecked();
@@ -194,9 +195,7 @@ test("creates, deletes, adds, and removes address tags", async ({ page }) => {
   await expect(otherAddressCheckbox).toBeChecked();
   await otherAddressCheckbox.uncheck();
   await expect(otherAddressCheckbox).not.toBeChecked();
-  await expect(
-    page.locator(".address-tag-editor").filter({ hasText: "Selected" }),
-  ).toHaveCount(0);
+  await expect(selectedTagChips).toHaveCount(0);
 
   await tagManager.getByRole("button", { name: "Delete tag Selected" }).click();
   await tagManager.getByRole("button", { name: "Delete tag Friends" }).click();
