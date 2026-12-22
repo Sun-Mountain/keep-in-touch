@@ -52,6 +52,16 @@ test("creates a share link that hides contact details on a miss and can be revok
     visitorPage.getByRole("heading", { name: "Are you in their contacts?" }),
   ).toBeVisible();
 
+  await visitorPage.getByLabel("Email address (optional)").fill("jamie@example.test");
+  await visitorPage.getByRole("button", { name: "Check" }).click();
+  await expect(
+    visitorPage.getByRole("heading", { name: "We found a match" }),
+  ).toBeVisible();
+  await expect(
+    visitorPage.getByRole("button", { name: "Yes, email me the link" }),
+  ).toBeVisible();
+  await visitorPage.getByRole("button", { name: "Not now" }).click();
+
   await visitorPage.getByLabel("Email address (optional)").fill("not-saved@example.test");
   await visitorPage.getByLabel("Phone number (optional)").fill("5550000000");
   await visitorPage.getByRole("button", { name: "Check" }).click();

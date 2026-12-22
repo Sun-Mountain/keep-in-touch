@@ -36,24 +36,7 @@ model ContactCheckLink {
   createdAt  DateTime                @default(now())
   updatedAt  DateTime                @updatedAt
   user       User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  challenges ContactCheckChallenge[]
   grants     ContactCheckGrant[]
-}
-
-model ContactCheckChallenge {
-  id               String           @id @default(cuid())
-  linkId           String
-  contactId        String
-  tokenHash        String           @unique
-  codeHash         String
-  attempts         Int              @default(0)
-  contactUpdatedAt DateTime
-  expiresAt        DateTime
-  createdAt        DateTime         @default(now())
-  link             ContactCheckLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
-  contact          Contact          @relation(fields: [contactId], references: [id], onDelete: Cascade)
-
-  @@index([contactId, createdAt])
 }
 
 model ContactCheckGrant {
@@ -168,7 +151,6 @@ model Contact {
   user                   User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   mailingLists           MailingListContact[]
   legacyTags             ContactTag[]
-  contactCheckChallenges ContactCheckChallenge[]
   contactCheckGrants     ContactCheckGrant[]
 
   @@index([userId, updatedAt])

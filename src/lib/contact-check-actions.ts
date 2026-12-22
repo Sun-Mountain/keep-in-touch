@@ -1,14 +1,8 @@
 "use server";
 
-import {
-  createHash,
-  createHmac,
-  randomBytes,
-  randomInt,
-  timingSafeEqual,
-} from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { decryptContactDetails } from "@/lib/contact-crypto";
 import {
@@ -16,6 +10,12 @@ import {
   normalizeContactCheckEmail,
   normalizeContactCheckPhone,
 } from "@/lib/contact-check.js";
+import {
+  CONTACT_CHECK_GRANT_COOKIE,
+  CONTACT_CHECK_GRANT_TTL_MS,
+  getActiveContactCheckGrant,
+  hashContactCheckToken,
+} from "@/lib/contact-check-access";
 import {
   GmailOAuthError,
   GmailReconnectError,
@@ -32,38 +32,42 @@ import {
 } from "@/lib/proton-smtp";
 import { db } from "@/lib/db";
 
-const CHALLENGE_TTL_MS = 10 * 60 * 1000;
-const GRANT_TTL_MS = 10 * 60 * 1000;
-const MAX_CHALLENGE_ATTEMPTS = 5;
 const MAX_EMAILS_PER_CONTACT = 3;
 const EMAIL_COOLDOWN_MS = 10 * 60 * 1000;
-const GRANT_COOKIE_NAME = "contact-check-access";
 
 export type ContactCheckState =
   | { status: "idle" }
   | { status: "error"; message: string }
-  | { status: "not-found"; message: string };
+  | { status: "not-found"; message: string }
+  | { status: "found"; token: string; email: string; phone: string };
 
-export type ContactCheckVerificationState =
+export type ContactCheckEmailState =
   | { status: "idle" }
-  | { status: "error"; message: string };
+  | { status: "error"; message: string }
+  | { status: "sent"; message: string };
+
+type ContactCheckInput = {
+  token: string;
+  email: string;
+  phone: string;
+  normalizedPhone: string;
+};
+
+type InputResult = { input: ContactCheckInput } | { error: string };
+
+type ContactResolution =
+  | { status: "inactive" | "not-found" | "ambiguous" | "unverifiable" }
+  | {
+      status: "match";
+      linkId: string;
+      userId: string;
+      contactId: string;
+      contactUpdatedAt: Date;
+      recipient: string;
+    };
 
 class ContactCheckEmailUnavailableError extends Error {}
 class ContactCheckRateLimitError extends Error {}
-
-function hashToken(token: string) {
-  return createHash("sha256").update(token).digest("hex");
-}
-
-function hashVerificationCode(token: string, code: string) {
-  const secret = process.env.BETTER_AUTH_SECRET?.trim();
-  if (!secret) throw new Error("BETTER_AUTH_SECRET must be configured.");
-  return createHmac("sha256", secret)
-    .update(token)
-    .update(":")
-    .update(code)
-    .digest("hex");
-}
 
 async function getUserId() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -71,19 +75,155 @@ async function getUserId() {
   return session.user.id;
 }
 
-async function sendVerificationEmail(
+function readContactCheckInput(formData: FormData): InputResult {
+  const tokenValue = formData.get("token");
+  const emailValue = formData.get("email");
+  const phoneValue = formData.get("phone");
+  if (
+    typeof tokenValue !== "string" ||
+    !/^[A-Za-z0-9_-]{43}$/.test(tokenValue)
+  ) {
+    return { error: "This contact-check link is no longer active." };
+  }
+  if (
+    (emailValue !== null && typeof emailValue !== "string") ||
+    (phoneValue !== null && typeof phoneValue !== "string")
+  ) {
+    return { error: "Enter a valid email address or phone number." };
+  }
+
+  const email = normalizeContactCheckEmail(
+    typeof emailValue === "string" ? emailValue : "",
+  );
+  const phone = typeof phoneValue === "string" ? phoneValue.trim() : "";
+  const normalizedPhone = normalizeContactCheckPhone(phone);
+  if (!email && !phone) {
+    return { error: "Enter an email address, a phone number, or both." };
+  }
+  if (
+    email.length > 254 ||
+    (email && !isValidOutreachEmail(email)) ||
+    (phone &&
+      (phone.length > 40 ||
+        normalizedPhone.length < 7 ||
+        normalizedPhone.length > 15))
+  ) {
+    return { error: "Enter a valid email address or phone number." };
+  }
+
+  return {
+    input: { token: tokenValue, email, phone, normalizedPhone },
+  };
+}
+
+async function resolveContact(input: ContactCheckInput): Promise<ContactResolution> {
+  const link = await db.contactCheckLink.findUnique({
+    where: { tokenHash: hashContactCheckToken(input.token) },
+    select: { id: true, userId: true },
+  });
+  if (!link) return { status: "inactive" };
+
+  const storedContacts = await db.contact.findMany({
+    where: { userId: link.userId },
+    select: {
+      id: true,
+      name: true,
+      updatedAt: true,
+      email: true,
+      phone: true,
+      encryptedData: true,
+      birthday: true,
+      familyMembers: true,
+      addressLine1: true,
+      addressLine2: true,
+      addressCity: true,
+      addressRegion: true,
+      addressPostalCode: true,
+      addressCountry: true,
+      company: true,
+      notes: true,
+      lastContact: true,
+    },
+  });
+  const contacts = storedContacts.map((contact) => ({
+    id: contact.id,
+    updatedAt: contact.updatedAt,
+    ...decryptContactDetails(contact),
+  }));
+  let matches = getContactCheckMatches(
+    contacts,
+    input.email,
+    input.phone,
+  );
+  if (matches.length > 1 && input.email) {
+    const emailMatches = contacts.filter(
+      (contact) => normalizeContactCheckEmail(contact.email) === input.email,
+    );
+    if (emailMatches.length > 0) matches = emailMatches;
+  }
+  if (matches.length > 1 && input.email && input.phone) {
+    const exactMatches = matches.filter(
+      (contact) =>
+        normalizeContactCheckEmail(contact.email) === input.email &&
+        normalizeContactCheckPhone(contact.phone) === input.normalizedPhone,
+    );
+    if (exactMatches.length > 0) matches = exactMatches;
+  }
+  if (matches.length === 0) return { status: "not-found" };
+  if (matches.length > 1) return { status: "ambiguous" };
+
+  const matchedContact = matches[0];
+  const recipient = matchedContact.email?.trim() ?? "";
+  if (!recipient || !isValidOutreachEmail(recipient)) {
+    return { status: "unverifiable" };
+  }
+
+  return {
+    status: "match",
+    linkId: link.id,
+    userId: link.userId,
+    contactId: matchedContact.id,
+    contactUpdatedAt: matchedContact.updatedAt,
+    recipient,
+  };
+}
+
+function createContactCheckAccessUrl(token: string) {
+  const appUrl = process.env.BETTER_AUTH_URL?.trim();
+  if (!appUrl) throw new ContactCheckEmailUnavailableError();
+
+  let baseUrl: URL;
+  try {
+    baseUrl = new URL(appUrl);
+  } catch {
+    throw new ContactCheckEmailUnavailableError();
+  }
+  const localHttp =
+    baseUrl.protocol === "http:" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(baseUrl.hostname);
+  if (
+    baseUrl.protocol !== "https:" &&
+    !(process.env.NODE_ENV !== "production" && localHttp)
+  ) {
+    throw new ContactCheckEmailUnavailableError();
+  }
+
+  return new URL(`/contact-check/access/${token}`, baseUrl).toString();
+}
+
+async function sendContactCheckEmail(
   userId: string,
   recipient: string,
-  code: string,
+  accessLink: string,
 ) {
-  const subject = "Your Keep in Touch verification code";
+  const subject = "Your contact information link";
   const body = [
-    "Someone requested to verify access to contact information saved by a Keep in Touch user.",
+    "You requested access to contact information saved by a Keep in Touch user.",
     "",
-    `Your verification code is ${code}.`,
-    "It expires in 10 minutes.",
+    "Open this secure link within 10 minutes to view the email address, phone number, and mailing address saved for you:",
+    accessLink,
     "",
-    "If you did not request this, you can ignore this message.",
+    "If you did not request this link, you can ignore this message.",
   ].join("\n");
   const protonConnection = await db.protonConnection.findUnique({
     where: { userId },
@@ -124,7 +264,7 @@ async function sendVerificationEmail(
   await sendGmailMessage(accessToken, recipient, subject, body);
 }
 
-function isVerificationEmailError(error: unknown) {
+function isContactCheckEmailError(error: unknown) {
   return (
     error instanceof ContactCheckEmailUnavailableError ||
     error instanceof GmailOAuthError ||
@@ -139,7 +279,7 @@ export async function createContactCheckLink() {
   await db.$transaction(async (transaction) => {
     await transaction.contactCheckLink.deleteMany({ where: { userId } });
     await transaction.contactCheckLink.create({
-      data: { userId, tokenHash: hashToken(token) },
+      data: { userId, tokenHash: hashContactCheckToken(token) },
     });
   });
   return token;
@@ -154,160 +294,96 @@ export async function checkContactLink(
   _previousState: ContactCheckState,
   formData: FormData,
 ): Promise<ContactCheckState> {
-  const token = formData.get("token");
-  const emailValue = formData.get("email");
-  const phoneValue = formData.get("phone");
-  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+  const parsed = readContactCheckInput(formData);
+  if ("error" in parsed) return { status: "error", message: parsed.error };
+
+  const resolution = await resolveContact(parsed.input);
+  if (resolution.status === "inactive") {
     return {
       status: "error",
       message: "This contact-check link is no longer active.",
     };
   }
-  if (
-    (emailValue !== null && typeof emailValue !== "string") ||
-    (phoneValue !== null && typeof phoneValue !== "string")
-  ) {
-    return {
-      status: "error",
-      message: "Enter a valid email address or phone number.",
-    };
-  }
-
-  const email = normalizeContactCheckEmail(
-    typeof emailValue === "string" ? emailValue : "",
-  );
-  const phone = typeof phoneValue === "string" ? phoneValue.trim() : "";
-  const normalizedPhone = normalizeContactCheckPhone(phone);
-  if (!email && !phone) {
-    return {
-      status: "error",
-      message: "Enter an email address, a phone number, or both.",
-    };
-  }
-  if (
-    email.length > 254 ||
-    (email && !isValidOutreachEmail(email)) ||
-    (phone &&
-      (phone.length > 40 ||
-        normalizedPhone.length < 7 ||
-        normalizedPhone.length > 15))
-  ) {
-    return {
-      status: "error",
-      message: "Enter a valid email address or phone number.",
-    };
-  }
-
-  const link = await db.contactCheckLink.findUnique({
-    where: { tokenHash: hashToken(token) },
-    select: { id: true, userId: true },
-  });
-  if (!link) {
-    return {
-      status: "error",
-      message: "This contact-check link is no longer active.",
-    };
-  }
-
-  const storedContacts = await db.contact.findMany({
-    where: { userId: link.userId },
-    select: {
-      id: true,
-      name: true,
-      updatedAt: true,
-      email: true,
-      phone: true,
-      encryptedData: true,
-      birthday: true,
-      familyMembers: true,
-      addressLine1: true,
-      addressLine2: true,
-      addressCity: true,
-      addressRegion: true,
-      addressPostalCode: true,
-      addressCountry: true,
-      company: true,
-      notes: true,
-      lastContact: true,
-    },
-  });
-  const contacts = storedContacts.map((contact) => ({
-    id: contact.id,
-    updatedAt: contact.updatedAt,
-    ...decryptContactDetails(contact),
-  }));
-  let matches = getContactCheckMatches(contacts, email, phone);
-  if (matches.length > 1 && email) {
-    const emailMatches = contacts.filter(
-      (contact) => normalizeContactCheckEmail(contact.email) === email,
-    );
-    if (emailMatches.length > 0) matches = emailMatches;
-  }
-  if (matches.length > 1 && email && phone) {
-    const exactMatches = matches.filter(
-      (contact) =>
-        normalizeContactCheckEmail(contact.email) === email &&
-        normalizeContactCheckPhone(contact.phone) === normalizedPhone,
-    );
-    if (exactMatches.length > 0) matches = exactMatches;
-  }
-  if (matches.length === 0) {
+  if (resolution.status === "not-found") {
     return {
       status: "not-found",
       message: "We couldn’t find a matching email address or phone number.",
     };
   }
-  if (matches.length > 1) {
+  if (resolution.status === "ambiguous") {
     return {
       status: "error",
       message:
         "We couldn’t safely verify these details. Try entering both your email and phone number.",
     };
   }
-
-  const matchedContact = matches[0];
-  const recipient = matchedContact.email?.trim() ?? "";
-  if (!recipient || !isValidOutreachEmail(recipient)) {
+  if (resolution.status === "unverifiable") {
     return {
       status: "error",
       message:
-        "This contact can’t be verified by email. Ask the person who shared the link to update their saved email.",
+        "This contact doesn’t have a valid saved email address for a secure link.",
+    };
+  }
+
+  return {
+    status: "found",
+    token: parsed.input.token,
+    email: parsed.input.email,
+    phone: parsed.input.phone,
+  };
+}
+
+export async function sendContactCheckLink(
+  _previousState: ContactCheckEmailState,
+  formData: FormData,
+): Promise<ContactCheckEmailState> {
+  const parsed = readContactCheckInput(formData);
+  if ("error" in parsed) return { status: "error", message: parsed.error };
+
+  const resolution = await resolveContact(parsed.input);
+  if (resolution.status !== "match") {
+    return {
+      status: "error",
+      message: "These contact details can’t be verified now. Please start again.",
     };
   }
 
   const now = new Date();
-  await Promise.all([
-    db.contactCheckChallenge.deleteMany({
-      where: { expiresAt: { lte: now } },
-    }),
-    db.contactCheckGrant.deleteMany({
-      where: { expiresAt: { lte: now } },
-    }),
-  ]);
-  const verificationToken = randomBytes(32).toString("base64url");
-  const code = randomInt(100_000, 1_000_000).toString();
-  let challenge: { id: string };
+  await db.contactCheckGrant.deleteMany({
+    where: { expiresAt: { lte: now } },
+  });
+  const accessToken = randomBytes(32).toString("base64url");
+  let accessLink: string;
   try {
-    challenge = await db.$transaction(
+    accessLink = createContactCheckAccessUrl(accessToken);
+  } catch (error) {
+    if (!(error instanceof ContactCheckEmailUnavailableError)) throw error;
+    return {
+      status: "error",
+      message: "Secure access links aren’t configured for this app.",
+    };
+  }
+
+  let grant: { id: string };
+  try {
+    grant = await db.$transaction(
       async (transaction) => {
-        const recentChallengeCount =
-          await transaction.contactCheckChallenge.count({
-            where: {
-              contactId: matchedContact.id,
-              createdAt: { gte: new Date(now.getTime() - EMAIL_COOLDOWN_MS) },
-            },
-          });
-        if (recentChallengeCount >= MAX_EMAILS_PER_CONTACT) {
+        const recentGrantCount = await transaction.contactCheckGrant.count({
+          where: {
+            contactId: resolution.contactId,
+            createdAt: { gte: new Date(now.getTime() - EMAIL_COOLDOWN_MS) },
+          },
+        });
+        if (recentGrantCount >= MAX_EMAILS_PER_CONTACT) {
           throw new ContactCheckRateLimitError();
         }
-        return transaction.contactCheckChallenge.create({
+        return transaction.contactCheckGrant.create({
           data: {
-            linkId: link.id,
-            contactId: matchedContact.id,
-            tokenHash: hashToken(verificationToken),
-            codeHash: hashVerificationCode(verificationToken, code),
-            contactUpdatedAt: matchedContact.updatedAt,
-            expiresAt: new Date(now.getTime() + CHALLENGE_TTL_MS),
+            linkId: resolution.linkId,
+            contactId: resolution.contactId,
+            contactUpdatedAt: resolution.contactUpdatedAt,
+            tokenHash: hashContactCheckToken(accessToken),
+            expiresAt: new Date(now.getTime() + CONTACT_CHECK_GRANT_TTL_MS),
           },
           select: { id: true },
         });
@@ -329,137 +405,35 @@ export async function checkContactLink(
     return {
       status: "error",
       message:
-        "Too many verification requests were made. Please try again in a few minutes.",
+        "Too many link requests were made. Please try again in a few minutes.",
     };
   }
 
   try {
-    await sendVerificationEmail(link.userId, recipient, code);
+    await sendContactCheckEmail(
+      resolution.userId,
+      resolution.recipient,
+      accessLink,
+    );
   } catch (error) {
-    await db.contactCheckChallenge.deleteMany({
-      where: { id: challenge.id },
-    });
-    if (!isVerificationEmailError(error)) throw error;
-    console.error("Could not send contact-check verification email.", error);
+    await db.contactCheckGrant.deleteMany({ where: { id: grant.id } });
+    if (!isContactCheckEmailError(error)) throw error;
+    console.error("Could not send contact-check access link.", error);
     return {
       status: "error",
       message:
-        "A verification email couldn’t be sent. Ask the contact owner to check their email settings.",
+        "The link couldn’t be sent. Ask the contact owner to check their email settings.",
     };
   }
 
-  redirect(`/contact-check/verify/${verificationToken}`);
+  return {
+    status: "sent",
+    message: "A secure link was sent to the email address saved for this contact.",
+  };
 }
 
-export async function verifyContactCheckCode(
-  _previousState: ContactCheckVerificationState,
-  formData: FormData,
-): Promise<ContactCheckVerificationState> {
-  const token = formData.get("token");
-  const codeValue = formData.get("code");
-  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
-    return { status: "error", message: "This verification request has expired." };
-  }
-  if (typeof codeValue !== "string" || !/^\d{6}$/.test(codeValue.trim())) {
-    return { status: "error", message: "Enter the 6-digit code from your email." };
-  }
-
-  const challenge = await db.contactCheckChallenge.findUnique({
-    where: { tokenHash: hashToken(token) },
-    select: {
-      id: true,
-      codeHash: true,
-      linkId: true,
-      contactId: true,
-      contactUpdatedAt: true,
-      expiresAt: true,
-      attempts: true,
-    },
-  });
-  const now = new Date();
-  if (
-    !challenge ||
-    challenge.expiresAt <= now ||
-    challenge.attempts >= MAX_CHALLENGE_ATTEMPTS
-  ) {
-    return {
-      status: "error",
-      message: "This code is invalid or expired. Request a new code.",
-    };
-  }
-
-  const submittedCodeHash = Buffer.from(
-    hashVerificationCode(token, codeValue.trim()),
-    "hex",
-  );
-  const savedCodeHash = Buffer.from(challenge.codeHash, "hex");
-  const codeMatches =
-    submittedCodeHash.length === savedCodeHash.length &&
-    timingSafeEqual(submittedCodeHash, savedCodeHash);
-  if (!codeMatches) {
-    await db.contactCheckChallenge.updateMany({
-      where: {
-        id: challenge.id,
-        attempts: { lt: MAX_CHALLENGE_ATTEMPTS },
-        expiresAt: { gt: now },
-      },
-      data: { attempts: { increment: 1 } },
-    });
-    return {
-      status: "error",
-      message: "This code is invalid or expired. Request a new code.",
-    };
-  }
-
-  const currentContact = await db.contact.findUnique({
-    where: { id: challenge.contactId },
-    select: { updatedAt: true },
-  });
-  if (
-    !currentContact ||
-    currentContact.updatedAt.getTime() !== challenge.contactUpdatedAt.getTime()
-  ) {
-    await db.contactCheckChallenge.deleteMany({
-      where: { id: challenge.id },
-    });
-    return {
-      status: "error",
-      message: "This code is invalid or expired. Request a new code.",
-    };
-  }
-
-  const consumedChallenge = await db.contactCheckChallenge.deleteMany({
-    where: {
-      id: challenge.id,
-      attempts: { lt: MAX_CHALLENGE_ATTEMPTS },
-      expiresAt: { gt: now },
-      codeHash: challenge.codeHash,
-    },
-  });
-  if (consumedChallenge.count !== 1) {
-    return {
-      status: "error",
-      message: "This code is invalid or expired. Request a new code.",
-    };
-  }
-
-  const accessToken = randomBytes(32).toString("base64url");
-  await db.contactCheckGrant.create({
-    data: {
-      linkId: challenge.linkId,
-      contactId: challenge.contactId,
-      contactUpdatedAt: challenge.contactUpdatedAt,
-      tokenHash: hashToken(accessToken),
-      expiresAt: new Date(now.getTime() + GRANT_TTL_MS),
-    },
-  });
-  const cookieStore = await cookies();
-  cookieStore.set(GRANT_COOKIE_NAME, accessToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/contact-check/details",
-    maxAge: GRANT_TTL_MS / 1000,
-  });
+export async function openContactCheckDetails() {
+  const token = (await cookies()).get(CONTACT_CHECK_GRANT_COOKIE)?.value;
+  if (!token || !(await getActiveContactCheckGrant(token))) notFound();
   redirect("/contact-check/details");
 }

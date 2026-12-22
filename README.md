@@ -32,7 +32,7 @@ On the dashboard's **Email and text** page, select up to 25 contacts to send sep
 
 ## Contact-check links
 
-From your dashboard, create a private link for people to check whether their email address or phone number is in your contacts. After a match, a one-time code is emailed to the saved email address; successful verification grants 10 minutes of access to that contact's saved email, phone, and mailing address. Verification codes expire after 10 minutes and allow up to five attempts. The link is a bearer secret, so share it only with people you trust. You can replace it to invalidate the previous link and active grants, or revoke it at any time. Submitted email addresses and phone numbers are checked server-side and are not saved. Verification uses connected Proton SMTP when configured, otherwise connected Gmail.
+From your dashboard, create a private link for people to check whether their email address or phone number is in your contacts. After a match, they choose whether to email a secure access link to the saved email address. That link grants 10 minutes of access to the contact's saved email, phone, and mailing address. The link is a bearer secret, so share the check link only with people you trust. You can replace it to invalidate the previous link and active grants, or revoke it at any time. Submitted email addresses and phone numbers are checked server-side and are not saved. Access links use connected Proton SMTP when configured, otherwise connected Gmail.
 
 ## Mailing lists
 

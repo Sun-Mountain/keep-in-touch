@@ -30,8 +30,8 @@ export default async function ContactCheckPage({
         <h1>Are you in their contacts?</h1>
         <p>
           Enter your email address, phone number, or both. If we can verify a
-          match, we’ll email a code to the saved email address before showing
-          contact details.
+          match, we’ll ask before emailing a secure link to the saved email
+          address.
         </p>
         <ContactCheckForm token={token} />
       </section>

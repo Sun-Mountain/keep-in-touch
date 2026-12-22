@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
-import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import {
+  CONTACT_CHECK_GRANT_COOKIE,
+  getActiveContactCheckGrant,
+} from "@/lib/contact-check-access";
 import { decryptContactDetails } from "@/lib/contact-crypto";
 import { db } from "@/lib/db";
 
@@ -11,14 +14,10 @@ export const metadata: Metadata = {
 };
 
 export default async function ContactCheckDetailsPage() {
-  const accessToken = (await cookies()).get("contact-check-access")?.value;
-  if (!accessToken || !/^[A-Za-z0-9_-]{43}$/.test(accessToken)) notFound();
-
-  const grant = await db.contactCheckGrant.findUnique({
-    where: { tokenHash: createHash("sha256").update(accessToken).digest("hex") },
-    select: { contactId: true, contactUpdatedAt: true, expiresAt: true },
-  });
-  if (!grant || grant.expiresAt <= new Date()) notFound();
+  const accessToken = (await cookies()).get(CONTACT_CHECK_GRANT_COOKIE)?.value;
+  if (!accessToken) notFound();
+  const grant = await getActiveContactCheckGrant(accessToken);
+  if (!grant) notFound();
 
   const contact = await db.contact.findUnique({
     where: { id: grant.contactId },
@@ -41,9 +40,7 @@ export default async function ContactCheckDetailsPage() {
       lastContact: true,
     },
   });
-  if (!contact || contact.updatedAt.getTime() !== grant.contactUpdatedAt.getTime()) {
-    notFound();
-  }
+  if (!contact || contact.updatedAt.getTime() !== grant.contactUpdatedAt.getTime()) notFound();
 
   const details = decryptContactDetails(contact);
   const cityRegionPostal = [
