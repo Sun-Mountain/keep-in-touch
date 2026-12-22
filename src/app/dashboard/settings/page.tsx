@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 
 const gmailNotices: Record<string, string> = {
   connected: "Gmail was connected successfully.",
-  not_configured: "Gmail OAuth is not configured on this server yet.",
+  not_configured: "Gmail OAuth is not configured for this account or the app.",
   cancelled: "Gmail connection was cancelled.",
   invalid_state: "The Gmail connection expired or could not be verified. Please try again.",
   session_expired: "Your session expired during Gmail authorization. Please sign in and try again.",
@@ -22,10 +22,14 @@ export default async function SettingsPage({
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/");
 
-  const [gmailConnection, protonConnection] = await Promise.all([
+  const [gmailConnection, gmailOAuthConfig, protonConnection] = await Promise.all([
     db.gmailConnection.findUnique({
       where: { userId: session.user.id },
       select: { email: true },
+    }),
+    db.gmailOAuthConfig.findUnique({
+      where: { userId: session.user.id },
+      select: { id: true },
     }),
     db.protonConnection.findUnique({
       where: { userId: session.user.id },
@@ -34,6 +38,13 @@ export default async function SettingsPage({
   ]);
   const query = await searchParams;
   const gmailStatus = typeof query.gmail === "string" ? query.gmail : null;
+  const googleRedirectUri =
+    process.env.BETTER_AUTH_URL?.trim()
+      ? new URL(
+          "/api/gmail/callback",
+          process.env.BETTER_AUTH_URL.trim(),
+        ).toString()
+      : process.env.GOOGLE_REDIRECT_URI?.trim() ?? "";
 
   return (
     <div className="dashboard-page">
@@ -50,10 +61,13 @@ export default async function SettingsPage({
           gmailEmail={gmailConnection?.email ?? null}
           protonEmail={protonConnection?.email ?? null}
           gmailNotice={gmailStatus ? gmailNotices[gmailStatus] ?? null : null}
+          gmailOAuthConfiguredByUser={Boolean(gmailOAuthConfig)}
+          googleRedirectUri={googleRedirectUri}
           gmailOAuthConfigured={Boolean(
-            process.env.GOOGLE_CLIENT_ID?.trim() &&
-              process.env.GOOGLE_CLIENT_SECRET?.trim() &&
-              process.env.GOOGLE_REDIRECT_URI?.trim(),
+            gmailOAuthConfig ||
+              (process.env.GOOGLE_CLIENT_ID?.trim() &&
+                process.env.GOOGLE_CLIENT_SECRET?.trim() &&
+                process.env.GOOGLE_REDIRECT_URI?.trim()),
           )}
         />
 

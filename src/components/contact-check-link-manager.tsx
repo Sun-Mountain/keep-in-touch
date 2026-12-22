@@ -61,8 +61,9 @@ export function ContactCheckLinkManager({
       <h2 id="contact-check-title">Let people check if they’re in your contacts</h2>
       <p>
         Share a private link. Visitors can enter their email, phone number, or
-        both; they’ll only learn whether either value matches a contact. No
-        names or contact details are shown.
+        both. A code sent to the email address on file is required before they
+        can see that contact’s email, phone, and mailing address. Connect
+        Proton SMTP or Gmail in Settings to send verification codes.
       </p>
       {shareUrl && (
         <div className="contact-check-share-url">

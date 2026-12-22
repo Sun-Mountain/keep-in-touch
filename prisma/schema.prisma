@@ -21,6 +21,7 @@ model User {
   accounts               Account[]
   contacts               Contact[]
   gmailConnection        GmailConnection?
+  gmailOAuthConfig       GmailOAuthConfig?
   protonConnection       ProtonConnection?
   mailingLists           MailingList[]
   tags                   Tag[]
@@ -29,12 +30,45 @@ model User {
 }
 
 model ContactCheckLink {
-  id        String   @id @default(cuid())
-  userId    String   @unique
-  tokenHash String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id         String                  @id @default(cuid())
+  userId     String                  @unique
+  tokenHash  String                  @unique
+  createdAt  DateTime                @default(now())
+  updatedAt  DateTime                @updatedAt
+  user       User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenges ContactCheckChallenge[]
+  grants     ContactCheckGrant[]
+}
+
+model ContactCheckChallenge {
+  id               String           @id @default(cuid())
+  linkId           String
+  contactId        String
+  tokenHash        String           @unique
+  codeHash         String
+  attempts         Int              @default(0)
+  contactUpdatedAt DateTime
+  expiresAt        DateTime
+  createdAt        DateTime         @default(now())
+  link             ContactCheckLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  contact          Contact          @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([contactId, createdAt])
+}
+
+model ContactCheckGrant {
+  id               String           @id @default(cuid())
+  linkId           String
+  contactId        String
+  tokenHash        String           @unique
+  contactUpdatedAt DateTime
+  expiresAt        DateTime
+  createdAt        DateTime         @default(now())
+  link             ContactCheckLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  contact          Contact          @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([linkId])
+  @@index([contactId])
 }
 
 model GmailConnection {
@@ -42,6 +76,16 @@ model GmailConnection {
   userId                String   @unique
   email                 String
   encryptedRefreshToken String   @db.Text
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model GmailOAuthConfig {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  clientId              String
+  encryptedClientSecret String   @db.Text
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
   user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -102,28 +146,30 @@ model Verification {
 }
 
 model Contact {
-  id                String               @id @default(cuid())
-  name              String
-  encryptedData     String?              @db.Text
-  email             String?
-  phone             String?
-  birthday          DateTime?            @db.Date
-  familyMembers     String?
-  addressLine1      String?
-  addressLine2      String?
-  addressCity       String?
-  addressRegion     String?
-  addressPostalCode String?
-  addressCountry    String?
-  company           String?
-  notes             String?
-  lastContact       DateTime?
-  createdAt         DateTime             @default(now())
-  updatedAt         DateTime             @updatedAt
-  userId            String
-  user              User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  mailingLists      MailingListContact[]
-  legacyTags        ContactTag[]
+  id                     String                  @id @default(cuid())
+  name                   String
+  encryptedData          String?                 @db.Text
+  email                  String?
+  phone                  String?
+  birthday               DateTime?               @db.Date
+  familyMembers          String?
+  addressLine1           String?
+  addressLine2           String?
+  addressCity            String?
+  addressRegion          String?
+  addressPostalCode      String?
+  addressCountry         String?
+  company                String?
+  notes                  String?
+  lastContact            DateTime?
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  userId                 String
+  user                   User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mailingLists           MailingListContact[]
+  legacyTags             ContactTag[]
+  contactCheckChallenges ContactCheckChallenge[]
+  contactCheckGrants     ContactCheckGrant[]
 
   @@index([userId, updatedAt])
 }

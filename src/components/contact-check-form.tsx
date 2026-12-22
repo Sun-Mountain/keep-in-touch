@@ -44,15 +44,8 @@ export function ContactCheckForm({ token }: { token: string }) {
       {state.status === "error" && (
         <p className="contact-form-error" role="alert">{state.message}</p>
       )}
-      {state.status === "found" && (
-        <p className="contact-update-success" role="status">
-          You’re in their contacts.
-        </p>
-      )}
       {state.status === "not-found" && (
-        <p className="contact-check-note" role="status">
-          We couldn’t find a matching email address or phone number.
-        </p>
+        <p className="contact-check-note" role="status">{state.message}</p>
       )}
     </form>
   );

@@ -18,6 +18,37 @@ export class GmailOAuthError extends Error {}
 
 export class GmailReconnectError extends Error {}
 
+function validateGoogleOAuthConfig(
+  clientId: string,
+  clientSecret: string,
+  redirectUri: string,
+): GoogleOAuthConfig {
+  let parsedRedirectUri: URL;
+  try {
+    parsedRedirectUri = new URL(redirectUri);
+  } catch {
+    throw new GmailOAuthError("The Google OAuth redirect URI is invalid.");
+  }
+  const isLocalHttp =
+    parsedRedirectUri.protocol === "http:" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(parsedRedirectUri.hostname);
+  if (
+    !clientId ||
+    !clientSecret ||
+    parsedRedirectUri.pathname !== "/api/gmail/callback" ||
+    parsedRedirectUri.search ||
+    parsedRedirectUri.hash ||
+    parsedRedirectUri.username ||
+    parsedRedirectUri.password ||
+    (parsedRedirectUri.protocol !== "https:" &&
+      !(process.env.NODE_ENV !== "production" && isLocalHttp))
+  ) {
+    throw new GmailOAuthError("The Google OAuth settings are invalid.");
+  }
+
+  return { clientId, clientSecret, redirectUri };
+}
+
 async function fetchGoogle(
   input: string,
   init: RequestInit,
@@ -49,28 +80,38 @@ export function getGoogleOAuthConfig(): GoogleOAuthConfig | null {
   const redirectUri = process.env.GOOGLE_REDIRECT_URI?.trim();
   if (!clientId || !clientSecret || !redirectUri) return null;
 
-  let parsedRedirectUri: URL;
-  try {
-    parsedRedirectUri = new URL(redirectUri);
-  } catch {
-    throw new GmailOAuthError("The Google OAuth redirect URI is invalid.");
-  }
-  const isLocalHttp =
-    parsedRedirectUri.protocol === "http:" &&
-    ["localhost", "127.0.0.1", "[::1]"].includes(parsedRedirectUri.hostname);
-  if (
-    parsedRedirectUri.pathname !== "/api/gmail/callback" ||
-    parsedRedirectUri.search ||
-    parsedRedirectUri.hash ||
-    parsedRedirectUri.username ||
-    parsedRedirectUri.password ||
-    (parsedRedirectUri.protocol !== "https:" &&
-      !(process.env.NODE_ENV !== "production" && isLocalHttp))
-  ) {
-    throw new GmailOAuthError("The Google OAuth redirect URI is invalid.");
+  return validateGoogleOAuthConfig(clientId, clientSecret, redirectUri);
+}
+
+export function getGoogleOAuthRedirectUri() {
+  const appUrl = process.env.BETTER_AUTH_URL?.trim();
+  if (!appUrl) {
+    throw new GmailOAuthError("BETTER_AUTH_URL must be set for Gmail OAuth.");
   }
 
-  return { clientId, clientSecret, redirectUri };
+  let parsedAppUrl: URL;
+  try {
+    parsedAppUrl = new URL(appUrl);
+  } catch {
+    throw new GmailOAuthError("BETTER_AUTH_URL is invalid.");
+  }
+  return new URL("/api/gmail/callback", parsedAppUrl).toString();
+}
+
+export function createGoogleOAuthConfig(
+  clientId: string,
+  clientSecret: string,
+  redirectUri: string,
+) {
+  return validateGoogleOAuthConfig(clientId, clientSecret, redirectUri);
+}
+
+export function encryptGoogleOAuthClientSecret(clientSecret: string) {
+  return encryptPayload(clientSecret);
+}
+
+export function decryptGoogleOAuthClientSecret(encryptedClientSecret: string) {
+  return decryptPayload(encryptedClientSecret);
 }
 
 export function createGoogleAuthorizationUrl(

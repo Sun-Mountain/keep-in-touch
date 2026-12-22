@@ -19,6 +19,7 @@ export default async function OutreachPage() {
     storedContacts,
     userOutreachDefaults,
     gmailConnection,
+    gmailOAuthConfig,
     protonConnection,
     tags,
     savedAddressTags,
@@ -37,6 +38,10 @@ export default async function OutreachPage() {
     db.gmailConnection.findUnique({
       where: { userId: session.user.id },
       select: { email: true },
+    }),
+    db.gmailOAuthConfig.findUnique({
+      where: { userId: session.user.id },
+      select: { id: true },
     }),
     db.protonConnection.findUnique({
       where: { userId: session.user.id },
@@ -118,9 +123,10 @@ export default async function OutreachPage() {
         gmailEmail={gmailConnection?.email ?? null}
         protonEmail={protonConnection?.email ?? null}
         gmailOAuthConfigured={Boolean(
-          process.env.GOOGLE_CLIENT_ID?.trim() &&
-            process.env.GOOGLE_CLIENT_SECRET?.trim() &&
-            process.env.GOOGLE_REDIRECT_URI?.trim(),
+          gmailOAuthConfig ||
+            (process.env.GOOGLE_CLIENT_ID?.trim() &&
+              process.env.GOOGLE_CLIENT_SECRET?.trim() &&
+              process.env.GOOGLE_REDIRECT_URI?.trim()),
         )}
       />
     </div>

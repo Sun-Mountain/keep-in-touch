@@ -16,12 +16,16 @@ import {
 } from "@/lib/contact-outreach.js";
 import { auth } from "@/lib/auth";
 import {
+  createGoogleOAuthConfig,
+  encryptGoogleOAuthClientSecret,
+  getGoogleOAuthRedirectUri,
   GmailOAuthError,
   GmailReconnectError,
-  getGoogleOAuthConfig,
   refreshGmailAccessToken,
   sendGmailMessage,
+  type GoogleOAuthConfig,
 } from "@/lib/gmail";
+import { getGoogleOAuthConfigForUser } from "@/lib/gmail-settings";
 import { isValidOutreachEmail } from "@/lib/gmail-api-core.js";
 import {
   createProtonTransporter,
@@ -48,6 +52,11 @@ export type OutreachSendState =
 export type ProtonConnectionState =
   | { status: "idle" }
   | { status: "connected"; message: string }
+  | { status: "error"; message: string };
+
+export type GmailOAuthSettingsState =
+  | { status: "idle" }
+  | { status: "saved"; message: string }
   | { status: "error"; message: string };
 
 async function getUserId() {
@@ -122,6 +131,68 @@ export async function disconnectGmail() {
   const userId = await getUserId();
   await db.gmailConnection.deleteMany({ where: { userId } });
   revalidatePath("/dashboard");
+}
+
+export async function saveGmailOAuthSettings(
+  _previousState: GmailOAuthSettingsState,
+  formData: FormData,
+): Promise<GmailOAuthSettingsState> {
+  const userId = await getUserId();
+  const clientId = getText(formData, "googleClientId");
+  const clientSecret = getText(formData, "googleClientSecret");
+  if (
+    !clientId ||
+    clientId.length > 512 ||
+    /[\r\n]/.test(clientId) ||
+    !clientSecret ||
+    clientSecret.length > 4_096 ||
+    /[\r\n]/.test(clientSecret)
+  ) {
+    return {
+      status: "error",
+      message: "Enter a valid Google OAuth client ID and client secret.",
+    };
+  }
+
+  let redirectUri: string;
+  try {
+    redirectUri = getGoogleOAuthRedirectUri();
+    createGoogleOAuthConfig(clientId, clientSecret, redirectUri);
+    assertContactEncryptionKeyConfigured();
+  } catch (error) {
+    if (error instanceof GmailOAuthError) {
+      return { status: "error", message: error.message };
+    }
+    throw error;
+  }
+
+  const encryptedClientSecret =
+    encryptGoogleOAuthClientSecret(clientSecret);
+  await db.$transaction(async (transaction) => {
+    await transaction.gmailOAuthConfig.upsert({
+      where: { userId },
+      update: { clientId, encryptedClientSecret },
+      create: { userId, clientId, encryptedClientSecret },
+    });
+    await transaction.gmailConnection.deleteMany({ where: { userId } });
+  });
+  revalidatePath("/dashboard/settings");
+  revalidatePath("/dashboard/outreach");
+  return {
+    status: "saved",
+    message:
+      "Google OAuth settings saved. Connect Gmail again to use this OAuth app.",
+  };
+}
+
+export async function clearGmailOAuthSettings() {
+  const userId = await getUserId();
+  await db.$transaction(async (transaction) => {
+    await transaction.gmailOAuthConfig.deleteMany({ where: { userId } });
+    await transaction.gmailConnection.deleteMany({ where: { userId } });
+  });
+  revalidatePath("/dashboard/settings");
+  revalidatePath("/dashboard/outreach");
 }
 
 export async function saveOutreachDefaults(subject: string, message: string) {
@@ -202,10 +273,11 @@ export async function sendEmailOutreach(
     return errorState("Enter a message of up to 5,000 characters.");
   }
 
-  let googleConfig: ReturnType<typeof getGoogleOAuthConfig> = null;
+  let googleConfig: GoogleOAuthConfig | null = null;
   if (provider === "gmail") {
     try {
-      googleConfig = getGoogleOAuthConfig();
+      googleConfig =
+        (await getGoogleOAuthConfigForUser(userId))?.config ?? null;
     } catch (error) {
       if (error instanceof GmailOAuthError) return errorState(error.message);
       throw error;

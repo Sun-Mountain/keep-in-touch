@@ -32,13 +32,13 @@ On the dashboard's **Email and text** page, select up to 25 contacts to send sep
 
 ## Contact-check links
 
-From your dashboard, create a private link for people to check whether their email address or phone number is in your contacts. A match on either supplied value is enough; the page reveals only whether a match exists and never shows names or saved details. The link is a bearer secret, so share it only with people you trust. You can replace it to invalidate the previous link or revoke it at any time. Submitted email addresses and phone numbers are checked server-side and are not saved.
+From your dashboard, create a private link for people to check whether their email address or phone number is in your contacts. After a match, a one-time code is emailed to the saved email address; successful verification grants 10 minutes of access to that contact's saved email, phone, and mailing address. Verification codes expire after 10 minutes and allow up to five attempts. The link is a bearer secret, so share it only with people you trust. You can replace it to invalidate the previous link and active grants, or revoke it at any time. Submitted email addresses and phone numbers are checked server-side and are not saved. Verification uses connected Proton SMTP when configured, otherwise connected Gmail.
 
 ## Mailing lists
 
 Open **Mailing lists** from the navigation to select contacts with complete mailing addresses and save a reusable, named mailing list. Lists are private to your account, and deleting a contact removes it from any saved lists. Set an alternative name for an address from its contact card, or override that name for a specific mailing list's printed label. Each unique mailing address has a persistent checkbox to track when its letter has been sent; people sharing an address are marked together.
 
-Use **Settings** to connect email accounts. To send email through Gmail, create a Google OAuth web client, enable the Gmail API, configure the OAuth consent screen, and add `http://localhost:3000/api/gmail/callback` (or your deployed callback URL) as an authorized redirect URI. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` on the server. Gmail sending uses the `gmail.send` permission; Google's app verification or test-user restrictions may apply. Refresh tokens are encrypted at rest with `CONTACT_ENCRYPTION_KEY`. Disconnecting in the app removes the stored token; you can also revoke access in your Google account settings.
+Use **Settings** to connect email accounts. For Gmail, each user can enter their own Google OAuth web client ID and secret in Settings, then connect their Gmail account. Add the callback URL shown there to that OAuth client's authorized redirect URIs, enable the Gmail API, and configure its consent screen. The user-provided client secret and Gmail refresh token are encrypted at rest with `CONTACT_ENCRYPTION_KEY`. Alternatively, an administrator can configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` on the server as a shared OAuth app for users who have not supplied their own. Gmail sending uses the `gmail.send` permission; Google's app verification or test-user restrictions may apply. Disconnecting Gmail removes its refresh token; users can also revoke access in their Google account settings.
 
 For Proton Mail, the Settings page also supports direct sending through [Proton SMTP](https://proton.me/support/smtp-submission) for paid plans using a custom-domain address. Generate an SMTP token in Proton Mail under **Settings → All settings → IMAP/SMTP → SMTP tokens**, then connect the address and token in the app. The token is encrypted at rest with `CONTACT_ENCRYPTION_KEY`. The app uses Proton's SMTP submission endpoint on port 587; the application server must allow outbound SMTP. Proton SMTP-submitted messages are not end-to-end encrypted. Proton SMTP tokens do not support regular `@proton.me` addresses.
 
@@ -52,7 +52,7 @@ The root `Dockerfile` builds a production Next.js standalone image. Railway can 
 - `BETTER_AUTH_SECRET` — a random secret of at least 32 characters.
 - `BETTER_AUTH_URL` — the public HTTPS URL for the app.
 - `CONTACT_ENCRYPTION_KEY` — a base64-encoded random 32-byte key.
-- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` — optional, required only for Gmail; use the deployed HTTPS callback URL.
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` — optional shared Gmail OAuth app settings; users can instead configure their own OAuth app in Settings.
 
 The Docker image runs `./node_modules/.bin/prisma migrate deploy` against `DATABASE_URL` before starting the app. Check and reconcile an existing database's migration history before deploying; the app will not start if migrations fail.
 

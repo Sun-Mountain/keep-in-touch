@@ -29,8 +29,9 @@ export default async function ContactCheckPage({
         <p className="eyebrow">Keep in touch</p>
         <h1>Are you in their contacts?</h1>
         <p>
-          Enter your email address, phone number, or both. We’ll only tell you
-          whether either one is saved.
+          Enter your email address, phone number, or both. If we can verify a
+          match, we’ll email a code to the saved email address before showing
+          contact details.
         </p>
         <ContactCheckForm token={token} />
       </section>

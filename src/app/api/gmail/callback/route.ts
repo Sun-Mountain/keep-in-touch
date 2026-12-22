@@ -5,9 +5,9 @@ import {
   decryptGmailRefreshToken,
   encryptGmailRefreshToken,
   exchangeGoogleAuthorizationCode,
-  getGoogleOAuthConfig,
   GmailOAuthError,
 } from "@/lib/gmail";
+import { getGoogleOAuthConfigForUser } from "@/lib/gmail-settings";
 
 const STATE_COOKIE = "gmail_oauth_state";
 
@@ -19,33 +19,70 @@ function settingsRedirect(status: string) {
   return Response.redirect(url, 303);
 }
 
+function parseOAuthStateCookie(value: string) {
+  try {
+    const parsed: unknown = JSON.parse(
+      Buffer.from(value, "base64url").toString("utf8"),
+    );
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      !("state" in parsed) ||
+      typeof parsed.state !== "string" ||
+      !("userId" in parsed) ||
+      typeof parsed.userId !== "string" ||
+      !("configVersion" in parsed) ||
+      typeof parsed.configVersion !== "string"
+    ) {
+      return null;
+    }
+    return {
+      state: parsed.state,
+      userId: parsed.userId,
+      configVersion: parsed.configVersion,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(request: Request) {
   const cookieStore = await cookies();
   const storedState = cookieStore.get(STATE_COOKIE)?.value ?? "";
   cookieStore.delete(STATE_COOKIE);
+  const oauthState = parseOAuthStateCookie(storedState);
 
   const query = new URL(request.url).searchParams;
   if (query.has("error")) return settingsRedirect("cancelled");
 
   const state = query.get("state") ?? "";
   const code = query.get("code") ?? "";
-  const separator = storedState.indexOf(".");
-  const expectedState = separator === -1 ? "" : storedState.slice(0, separator);
-  const expectedUserId = separator === -1 ? "" : storedState.slice(separator + 1);
-  if (!state || state !== expectedState || !expectedUserId || !code) {
+  if (
+    !oauthState ||
+    !state ||
+    state !== oauthState.state ||
+    !oauthState.userId ||
+    !code
+  ) {
     return settingsRedirect("invalid_state");
   }
 
   const session = await auth.api.getSession({ headers: request.headers });
-  if (!session || session.user.id !== expectedUserId) {
+  if (!session || session.user.id !== oauthState.userId) {
     return settingsRedirect("session_expired");
   }
 
   try {
-    const config = getGoogleOAuthConfig();
-    if (!config) return settingsRedirect("not_configured");
+    const oauthSettings = await getGoogleOAuthConfigForUser(session.user.id);
+    if (!oauthSettings) return settingsRedirect("not_configured");
+    if (oauthSettings.version !== oauthState.configVersion) {
+      return settingsRedirect("invalid_state");
+    }
 
-    const authorization = await exchangeGoogleAuthorizationCode(config, code);
+    const authorization = await exchangeGoogleAuthorizationCode(
+      oauthSettings.config,
+      code,
+    );
     const existing = await db.gmailConnection.findUnique({
       where: { userId: session.user.id },
     });

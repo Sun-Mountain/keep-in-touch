@@ -40,6 +40,11 @@ test("prepares personal email and text drafts and combines shared-address contac
     page.getByLabel("Proton custom-domain email address"),
   ).toBeVisible();
   await expect(page.getByLabel("Proton SMTP token")).toHaveAttribute("type", "password");
+  await expect(page.getByLabel("Google OAuth client ID")).toBeVisible();
+  await expect(page.getByLabel("Google OAuth client secret")).toHaveAttribute(
+    "type",
+    "password",
+  );
   await expect(page.getByRole("heading", { name: "Phone SMS" })).toBeVisible();
   await expect(page.getByText(/your device’s messaging app/)).toBeVisible();
   await page.getByRole("link", { name: "Your circle" }).click();

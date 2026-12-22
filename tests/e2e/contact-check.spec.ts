@@ -19,7 +19,7 @@ test.afterEach(async () => {
   }
 });
 
-test("creates a share link that checks either contact method and can be revoked", async ({
+test("creates a share link that hides contact details on a miss and can be revoked", async ({
   page,
 }) => {
   testEmail = `contact-check-${randomUUID()}@example.test`;
@@ -52,15 +52,7 @@ test("creates a share link that checks either contact method and can be revoked"
     visitorPage.getByRole("heading", { name: "Are you in their contacts?" }),
   ).toBeVisible();
 
-  await visitorPage.getByLabel("Email address (optional)").fill("jamie@example.test");
-  await visitorPage.getByRole("button", { name: "Check" }).click();
-  await expect(visitorPage.getByRole("status")).toHaveText("You’re in their contacts.");
-
   await visitorPage.getByLabel("Email address (optional)").fill("not-saved@example.test");
-  await visitorPage.getByLabel("Phone number (optional)").fill("(555) 123-4567");
-  await visitorPage.getByRole("button", { name: "Check" }).click();
-  await expect(visitorPage.getByRole("status")).toHaveText("You’re in their contacts.");
-
   await visitorPage.getByLabel("Phone number (optional)").fill("5550000000");
   await visitorPage.getByRole("button", { name: "Check" }).click();
   await expect(visitorPage.getByRole("status")).toHaveText(

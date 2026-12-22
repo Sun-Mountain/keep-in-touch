@@ -285,6 +285,31 @@ button {
   line-height: 1.5;
 }
 
+.contact-check-details {
+  display: grid;
+  grid-template-columns: minmax(100px, auto) minmax(0, 1fr);
+  gap: 8px 16px;
+  color: $space-indigo;
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  address {
+    font-style: normal;
+  }
+
+  address span {
+    display: block;
+  }
+}
+
 .contact-check-page {
   display: grid;
   min-height: 100vh;
