@@ -13,6 +13,7 @@ import { AddressTagPicker } from "@/components/address-tag-picker";
 import { BulkAddressTagEditor } from "@/components/bulk-address-tag-editor";
 import { EraseContactsButton } from "@/components/erase-contacts-button";
 import { AddressLabelNameEditor } from "@/components/address-label-name-editor";
+import { ContactCheckLinkManager } from "@/components/contact-check-link-manager";
 import type { Contact } from "@/generated/prisma/client";
 import { auth } from "@/lib/auth";
 import {
@@ -238,7 +239,7 @@ export default async function Dashboard({
     typeof query.sort === "string" && isContactSortOrder(query.sort)
       ? query.sort
       : "first-asc";
-  const [storedContacts, tags, savedAddressTags] = await Promise.all([
+  const [storedContacts, tags, savedAddressTags, contactCheckLink] = await Promise.all([
     db.contact.findMany({
       where: { userId: session.user.id },
       orderBy: { updatedAt: "desc" },
@@ -254,6 +255,10 @@ export default async function Dashboard({
         addressFingerprint: true,
         tag: { select: { id: true, name: true } },
       },
+    }),
+    db.contactCheckLink.findUnique({
+      where: { userId: session.user.id },
+      select: { id: true },
     }),
   ]);
   const contacts = sortContacts(
@@ -344,6 +349,8 @@ export default async function Dashboard({
             </summary>
             <ContactForm />
           </details>
+
+          <ContactCheckLinkManager linkIsActive={Boolean(contactCheckLink)} />
 
           <div className="contact-tag-manager">
             <div>

@@ -30,6 +30,10 @@ Invalid rows and duplicates are skipped and reported. A row is considered a dupl
 
 On the dashboard's **Email and text** page, select up to 25 contacts to send separate, personalized update-check emails or open individual drafts in your personal email app. Text messages open as drafts in your device's messaging app, so they use your personal number and are never sent by the server.
 
+## Contact-check links
+
+From your dashboard, create a private link for people to check whether their email address or phone number is in your contacts. A match on either supplied value is enough; the page reveals only whether a match exists and never shows names or saved details. The link is a bearer secret, so share it only with people you trust. You can replace it to invalidate the previous link or revoke it at any time. Submitted email addresses and phone numbers are checked server-side and are not saved.
+
 ## Mailing lists
 
 Open **Mailing lists** from the navigation to select contacts with complete mailing addresses and save a reusable, named mailing list. Lists are private to your account, and deleting a contact removes it from any saved lists. Set an alternative name for an address from its contact card, or override that name for a specific mailing list's printed label. Each unique mailing address has a persistent checkbox to track when its letter has been sent; people sharing an address are marked together.
