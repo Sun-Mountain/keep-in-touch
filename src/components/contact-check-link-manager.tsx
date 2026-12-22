@@ -62,8 +62,9 @@ export function ContactCheckLinkManager({
       <p>
         Share a private link. Visitors can enter their email, phone number, or
         both. If there’s a match, they can choose whether to email a secure
-        access link to the address on file. Connect Proton SMTP or Gmail in
-        Settings to send access links.
+        access link to the address on file, then view the contact’s full name,
+        household members, email, phone, and mailing address. Connect Proton
+        SMTP or Gmail in Settings to send access links.
       </p>
       {shareUrl && (
         <div className="contact-check-share-url">

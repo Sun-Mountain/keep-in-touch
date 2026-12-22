@@ -43,6 +43,10 @@ export default async function ContactCheckDetailsPage() {
   if (!contact || contact.updatedAt.getTime() !== grant.contactUpdatedAt.getTime()) notFound();
 
   const details = decryptContactDetails(contact);
+  const householdMembers = details.familyMembers
+    ?.split(/\r?\n/)
+    .map((member) => member.trim())
+    .filter(Boolean);
   const cityRegionPostal = [
     details.addressCity,
     details.addressRegion,
@@ -64,6 +68,14 @@ export default async function ContactCheckDetailsPage() {
         <h1>Contact information on file</h1>
         <p>These are the details saved for you.</p>
         <dl className="contact-check-details">
+          <dt>Full name</dt>
+          <dd>{details.name}</dd>
+          {householdMembers && householdMembers.length > 0 && (
+            <>
+              <dt>Household members</dt>
+              <dd>{householdMembers.join(", ")}</dd>
+            </>
+          )}
           {details.email && (
             <>
               <dt>Email</dt>

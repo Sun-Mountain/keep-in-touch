@@ -36,6 +36,7 @@ test("creates a share link that hides contact details on a miss and can be revok
   await page.getByLabel("Name", { exact: true }).fill("Jamie Taylor");
   await page.getByRole("textbox", { name: "Email", exact: true }).fill("jamie@example.test");
   await page.getByLabel("Phone number").fill("+15551234567");
+  await page.getByLabel("Family members (optional)").fill("Alex Taylor\nMorgan Taylor");
   await page.getByLabel("Street address").fill("123 Test Street");
   await page.getByLabel("City").fill("Testville");
   await page.getByLabel("State / province / region").fill("Test State");
@@ -75,6 +76,8 @@ test("creates a share link that hides contact details on a miss and can be revok
   await expect(
     accessPage.getByRole("heading", { name: "Contact information on file" }),
   ).toBeVisible();
+  await expect(accessPage.getByText("Jamie Taylor", { exact: true })).toBeVisible();
+  await expect(accessPage.getByText("Alex Taylor, Morgan Taylor")).toBeVisible();
   await expect(accessPage.getByText("jamie@example.test")).toBeVisible();
   await accessPage.close();
 
