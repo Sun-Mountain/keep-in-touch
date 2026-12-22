@@ -44,7 +44,8 @@ export type ContactCheckState =
 export type ContactCheckEmailState =
   | { status: "idle" }
   | { status: "error"; message: string }
-  | { status: "sent"; message: string };
+  | { status: "sent"; message: string }
+  | { status: "opened"; message: string; devAccessLink: string };
 
 type ContactCheckInput = {
   token: string;
@@ -406,6 +407,14 @@ export async function sendContactCheckLink(
       status: "error",
       message:
         "Too many link requests were made. Please try again in a few minutes.",
+    };
+  }
+
+  if (process.env.NODE_ENV === "development") {
+    return {
+      status: "opened",
+      message: "Development mode: the secure link was opened in a new tab. No email was sent.",
+      devAccessLink: accessLink,
     };
   }
 

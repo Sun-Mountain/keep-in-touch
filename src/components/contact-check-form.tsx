@@ -1,7 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
-import { useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import {
   checkContactLink,
   sendContactCheckLink,
@@ -22,9 +21,42 @@ export function ContactCheckForm({ token }: { token: string }) {
     initialEmailState,
   );
   const [consentCancelled, setConsentCancelled] = useState(false);
+  const [devPopupBlocked, setDevPopupBlocked] = useState(false);
+  const devAccessWindow = useRef<Window | null>(null);
 
-  if (emailState.status === "sent") {
-    return <p className="contact-update-success" role="status">{emailState.message}</p>;
+  useEffect(() => {
+    if (emailState.status === "opened") {
+      const popup = devAccessWindow.current;
+      if (popup && !popup.closed) {
+        popup.opener = null;
+        popup.location.replace(emailState.devAccessLink);
+      } else {
+        setDevPopupBlocked(true);
+      }
+      devAccessWindow.current = null;
+    } else if (emailState.status === "error") {
+      devAccessWindow.current?.close();
+      devAccessWindow.current = null;
+    }
+  }, [emailState]);
+
+  if (emailState.status === "sent" || emailState.status === "opened") {
+    return (
+      <>
+        <p className="contact-update-success" role="status">
+          {emailState.message}
+        </p>
+        {emailState.status === "opened" && devPopupBlocked && (
+          <a
+            href={emailState.devAccessLink}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            Open secure link
+          </a>
+        )}
+      </>
+    );
   }
 
   if (state.status === "found" && !consentCancelled) {
@@ -35,7 +67,16 @@ export function ContactCheckForm({ token }: { token: string }) {
           May we email a secure link to the email address saved for this
           contact? The link expires in 10 minutes.
         </p>
-        <form action={sendAction}>
+        <form
+          action={sendAction}
+          onSubmit={() => {
+            if (process.env.NODE_ENV === "development") {
+              devAccessWindow.current?.close();
+              devAccessWindow.current = window.open("about:blank", "_blank");
+              setDevPopupBlocked(false);
+            }
+          }}
+        >
           <input name="token" type="hidden" value={state.token} />
           <input name="email" type="hidden" value={state.email} />
           <input name="phone" type="hidden" value={state.phone} />

@@ -32,7 +32,7 @@ On the dashboard's **Email and text** page, select up to 25 contacts to send sep
 
 ## Contact-check links
 
-From your dashboard, create a private link for people to check whether their email address or phone number is in your contacts. After a match, they choose whether to email a secure access link to the saved email address. That link grants 10 minutes of access to the contact's saved email, phone, and mailing address. The link is a bearer secret, so share the check link only with people you trust. You can replace it to invalidate the previous link and active grants, or revoke it at any time. Submitted email addresses and phone numbers are checked server-side and are not saved. Access links use connected Proton SMTP when configured, otherwise connected Gmail.
+From your dashboard, create a private link for people to check whether their email address or phone number is in your contacts. After a match, they choose whether to email a secure access link to the saved email address. That link grants 10 minutes of access to the contact's saved email, phone, and mailing address. In development, consenting visitors open the link in a new tab instead of sending email. The link is a bearer secret, so share the check link only with people you trust. You can replace it to invalidate the previous link and active grants, or revoke it at any time. Submitted email addresses and phone numbers are checked server-side and are not saved. In production, access links use connected Proton SMTP when configured, otherwise connected Gmail.
 
 ## Mailing lists
 

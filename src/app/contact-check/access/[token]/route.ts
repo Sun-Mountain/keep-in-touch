@@ -1,5 +1,5 @@
-import { cookies } from "next/headers";
 import { CONTACT_CHECK_GRANT_COOKIE, getActiveContactCheckGrant } from "@/lib/contact-check-access";
+import { NextResponse } from "next/server";
 
 export async function GET(
   _request: Request,
@@ -22,8 +22,11 @@ export async function GET(
     });
   }
 
-  const cookieStore = await cookies();
-  cookieStore.set(CONTACT_CHECK_GRANT_COOKIE, token, {
+  const response = NextResponse.redirect(
+    new URL("/contact-check/confirm", appUrl),
+    303,
+  );
+  response.cookies.set(CONTACT_CHECK_GRANT_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -33,11 +36,6 @@ export async function GET(
       Math.floor((grant.expiresAt.getTime() - Date.now()) / 1000),
     ),
   });
-
-  const response = Response.redirect(
-    new URL("/contact-check/confirm", appUrl),
-    303,
-  );
   response.headers.set("Cache-Control", "no-store");
   return response;
 }
